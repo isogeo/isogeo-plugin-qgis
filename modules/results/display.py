@@ -51,7 +51,7 @@ multi_list = ("Geometry", "GeometryCollection")
 known_geom_list = polygon_list + point_list + line_list + multi_list
 
 # Isogeo formats
-li_formats_vector = ("shp", "dxf", "dgn", "filegdb", "tab")
+li_formats_vector = ("shp", "dxf", "dgn", "filegdb", "tab", "geojson")
 li_formats_raster = (
     "esriasciigrid",
     "geotiff",
