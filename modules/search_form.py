@@ -406,14 +406,18 @@ class SearchFormManager(IsogeoDockWidget):
         for cbb in self.cbbs_to_tweak:
             cbb.blockSignals(False)
 
+        self.update_order_tooltips()
+
+        return
+
+    def update_order_tooltips(self):
+        """Order comboboxes text is transparent: their tooltip is the only readable label."""
         self.cbb_ob.setToolTip(
             self.tr("Order by: ", context=__class__.__name__) + self.cbb_ob.currentText()
         )
         self.cbb_od.setToolTip(
             self.tr("Order direction: ", context=__class__.__name__) + self.cbb_od.currentText()
         )
-
-        return
 
     def fill_tbl_result(self, results: list, page_index: int, results_count: int):
         """Called by Isogeo.search_slot method. It sets some widgets' statuts

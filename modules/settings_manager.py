@@ -724,6 +724,9 @@ class SettingsManager(QSettings):
         self.remove("{}{}".format(self.quicksearch_prefix, name))
 
     def save_quicksearch(self, name: str, content: dict):
+        # unchanged (e.g. "_current" after a page change): spare the JSON and QSettings writes
+        if self.quicksearches_content.get(name) == content:
+            return
         self.quicksearches_content[name] = content
         self.update_quicksearches_json(self.quicksearches_content)
         self.write_quicksearches_qsettings(name, content)

@@ -547,6 +547,8 @@ class Isogeo:
         # tweaking (skipped on page/order/show navigation)
         if self._repopulate:
             plg_tools._ui_tweaker(ui_widgets=self.form_mng.cbbs_to_tweak)
+        else:
+            self.form_mng.update_order_tooltips()  # the order may just have changed
 
         # Formatting auto-show checkbox according to the number of results
         if self.results_count == 0:
@@ -561,8 +563,8 @@ class Isogeo:
                 page_index=self.page_index,
                 results_count=self.results_count,
             )
-        if self._repopulate:
-            self.form_mng.qs_mng.write_params("_current", search_kind="Current")
+        # also after order/page/auto-show changes, so that the last search keeps them
+        self.form_mng.qs_mng.write_params("_current", search_kind="Current")
 
         # Re enable all user input fields now the search function is
         # finished.
