@@ -60,7 +60,9 @@ class ApiRequester(QObject):
         self.qnam = QgsNetworkAccessManager.instance()
         self.token = ""
         self.currentUrl = ""
-        self.request = None
+        # Python references to the replies in flight: without them, a reply wrapper can be garbage
+        # collected before it finishes, and its finished -> handle_reply connection with it
+        self.pending_replies = set()
 
     def setup_api_params(self, dict_params: dict):
         """Store API parameters of the application (URLs and credentials) in class
@@ -135,30 +137,26 @@ class ApiRequester(QObject):
             - 'shares'
         """
         logger.info("-------------- Sending a '{}' request --------------".format(request_type))
-        # disconnect previous reply before replacing it
-        if isinstance(self.request, QNetworkReply):
-            try:
-                self.request.sslErrors.disconnect()
-                self.request.finished.disconnect()
-            except RuntimeError:
-                pass  # Qt object already destroyed, that's fine
         # creating the QNetworkRequest appropriate to the request_type
         request = self.create_request(request_type)
         # post request for 'token' request
         if request_type == "token":
             data = QByteArray()
             data.append(urlencode({"grant_type": "client_credentials"}).encode())
-            self.request = self.qnam.post(request, data)
+            reply = self.qnam.post(request, data)
         # get request for other
         else:
-            self.request = self.qnam.get(request)
+            reply = self.qnam.get(request)
         # to catch SSL errors
         # (see https://github.com/isogeo/isogeo-plugin-qgis/issues/266)
-        self.request.sslErrors.connect(self.ssl_error_catcher)
+        reply.sslErrors.connect(self.ssl_error_catcher)
         # since https://github.com/isogeo/isogeo-plugin-qgis/issues/288, the slot is
         # connected to the request's signal and no more to QgsNetworkAccessManager's one
         # because otherwise, the plugin doesn't work on QGIS 3.6.x
-        self.request.finished.connect(partial(self.handle_reply, self.request))
+        # Each reply keeps its own handler until handle_reply frees it, even if another request
+        # is sent meanwhile (otherwise the UI would stay disabled).
+        reply.finished.connect(partial(self.handle_reply, reply))
+        self.pending_replies.add(reply)
         return
 
     def handle_reply(self, reply: QNetworkReply):
@@ -191,6 +189,7 @@ class ApiRequester(QObject):
 
         :param QNetworkReply reply: Isogeo API response
         """
+        self.pending_replies.discard(reply)
         err = reply.error()
         err_txt = reply.errorString()
         # retrieving API reply content and origin request's URL
