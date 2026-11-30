@@ -91,6 +91,15 @@ try:
 except ImportError:
     logger.warning("Dependencies - Requests not available")
 
+
+def qgis_get(url: str):
+    """GET through the QGIS network stack, which honours the OS certificate store, QGIS SSL
+    settings and proxy (unlike requests/certifi, which rejects corporate or internal certificate
+    authorities). Returns the HTTP status code (None without HTTP response) and the reply."""
+    reply = QgsNetworkAccessManager.instance().blockingGet(QNetworkRequest(QUrl(url)))
+    return reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute), reply
+
+
 # ############################################################################
 # ########## Classes ###############
 # ##################################
@@ -261,12 +270,12 @@ class GeoServiceManager:
 
             # Then, launch the GetCapabilities request
             url = service_dict.get("getCap_url")
-            r = requests.get(url=url, timeout=60)
+            status_code, reply = qgis_get(url)
 
         # Finally, parse XML content returned
-        if r.status_code == 200:
+        if status_code == 200:
             service_dict["reachable"] = 1
-            xml_root = ElementTree.fromstring(r.text)  # nosec B314
+            xml_root = ElementTree.fromstring(bytes(reply.content()))  # nosec B314
             tag_prefix = xml_root.tag.split("}")[0] + "}"
 
             # retrieve basic infos
@@ -478,9 +487,7 @@ class GeoServiceManager:
 
         else:
             raise Exception(
-                "GetCapabilities request failed using requests: {}:{}".format(
-                    r.status_code, r.reason
-                )
+                "GetCapabilities request failed: {}:{}".format(status_code, reply.errorString())
             )
 
         service_dict["typenames"] = li_typenames
@@ -934,8 +941,8 @@ class GeoServiceManager:
                 ]
             )
 
-            check_requests = requests.get(url_for_requests, timeout=60)
-            if check_requests.status_code == 400:
+            check_status_code, _ = qgis_get(url_for_requests)
+            if check_status_code == 400:
                 wms_url_final = url_for_requests
             else:
                 wms_url_final = unquote(urlencode(wms_url_params, "utf8"))
@@ -1143,24 +1150,25 @@ class GeoServiceManager:
                 service_dict["reachable"] = 0
                 service_dict["error"] = error_msg
         else:
-            try:
-                getCap_request = requests.get(service_dict["getCap_url"], timeout=60)
-                getCap_content = getCap_request.json()
-                service_dict["reachable"] = 1
-            except (requests.HTTPError, requests.Timeout, requests.ConnectionError) as e:
+            status_code, reply = qgis_get(service_dict["getCap_url"])
+            if status_code is None:  # no HTTP response: DNS, TLS, timeout...
                 error_msg = "{} <i>{}</i> - <b>Server connection failure</b>: {}".format(
-                    service_type, service_dict["getCap_url"], e
+                    service_type, service_dict["getCap_url"], reply.errorString()
                 )
                 getCap_content = ""
                 service_dict["reachable"] = 0
                 service_dict["error"] = error_msg
-            except Exception as e:
-                error_msg = "{} <i>{}</i> - <b>Unable to access service capabilities</b>: {}".format(
-                    service_type, service_dict["getCap_url"], e
-                )
-                getCap_content = ""
-                service_dict["reachable"] = 0
-                service_dict["error"] = error_msg
+            else:
+                try:
+                    getCap_content = json.loads(bytes(reply.content()).decode("utf8"))
+                    service_dict["reachable"] = 1
+                except Exception as e:
+                    error_msg = "{} <i>{}</i> - <b>Unable to access service capabilities</b>: {}".format(
+                        service_type, service_dict["getCap_url"], e
+                    )
+                    getCap_content = ""
+                    service_dict["reachable"] = 0
+                    service_dict["error"] = error_msg
 
         # if the service is an ETS provided as EMS by Isogeo API
         if "tileInfo" in getCap_content:
