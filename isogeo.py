@@ -736,6 +736,8 @@ class Isogeo:
         # clear widgets
         self.form_mng.reinit_widgets()
         self.old_text = self.form_mng.txt_input.text()
+        # widgets have just been cleared: the search must be sent even if its URL is unchanged
+        self._last_search_url = None
         # launch search
         self.search()
 
