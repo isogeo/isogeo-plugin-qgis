@@ -696,7 +696,8 @@ class SettingsManager(QSettings):
         return
 
     def write_quicksearches_qsettings(self, name: str, content: dict):
-
+        # replace, not merge: keys absent from content (epsg, keyword_N...) must not survive
+        self._remove_quicksearch_qsettings(name)
         for quicksearch_param in content:
             quicksearch_param_value = content[quicksearch_param]
             if quicksearch_param != "labels":
