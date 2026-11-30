@@ -264,7 +264,9 @@ _TRANSLATIONS = {
 
 
 def _tr(locale, subdomain, key):
-    return _TRANSLATIONS.get(locale, _TRANSLATIONS["en"]).get(subdomain, {}).get(key, key)
+    # regional locales (es_ES, fr_FR...) fall back on their language, as the UI translation does
+    translations = _TRANSLATIONS.get(locale) or _TRANSLATIONS.get(locale[:2], _TRANSLATIONS["en"])
+    return translations.get(subdomain, {}).get(key, key)
 
 
 # ############################################################################
