@@ -108,6 +108,12 @@ btnBox_ico_dict = {
 arrow_cursor = QCursor(Qt.CursorShape(0))
 hourglass_cursor = QCursor(Qt.CursorShape(16))
 
+
+def mask_secret(text: str, secret: str) -> str:
+    """Hide a password in a log message, e.g. the connection string quoted by a database error."""
+    return text.replace(secret, "***") if secret else text
+
+
 # ############################################################################
 # ########## Classes ###############
 # ##################################
@@ -466,11 +472,11 @@ class DataBaseManager:
                 c = PostGisDBConnector(uri)
         except Exception as e:
             logger.warning(
-                "Failed to establish connection to {} PostGIS database using those informations : service:{}, host:{}, port:{}, username:{}, password:{}".format(
-                    database, service, host, port, username, password
+                "Failed to establish connection to {} PostGIS database using those informations : service:{}, host:{}, port:{}, username:{}".format(
+                    database, service, host, port, username
                 )
             )
-            logger.error(str(e))
+            logger.error(mask_secret(str(e), password))
             return 0
 
         li_table_infos = [infos for infos in c.getTables()]
@@ -501,40 +507,31 @@ class DataBaseManager:
 
         # build the connection URI and set the connection
         uri = self.build_connection_uri(service, host, port, username, password, database)
+        db_desc = "{} Oracle database using those informations : service:{}, host:{}, port:{}, username:{}".format(
+            database, service, host, port, username
+        )
 
         try:
             ora_db_plg = connection
             c = OracleDBConnector(uri, ora_db_plg)
         except Exception as e:
-            logger.warning(
-                "Faile to establish connection to {} Oracle database using those informations : service:{}, host:{}, port:{}, username:{}, password:{}".format(
-                    database, service, host, port, username, password
-                )
-            )
-            logger.error(str(e))
+            logger.warning("Faile to establish connection to " + db_desc)
+            logger.error(mask_secret(str(e), password))
             return 0
 
         try:
             geom_column_response = c._fetchall(c._execute(None, ora_geom_column_request))
         except Exception as e:
-            logger.error(
-                "Unable to retrieve spatial tables and views from {} Oracle database using those informations : service:{}, host:{}, port:{}, username:{}, password:{}".format(
-                    database, service, host, port, username, password
-                )
-            )
-            logger.error(str(e))
+            logger.error("Unable to retrieve spatial tables and views from " + db_desc)
+            logger.error(mask_secret(str(e), password))
             return uri, []
 
         sql_request = available_ora_datasets_request.replace("$(USERNAME)", username)
         try:
             available_datasets = c._fetchall(c._execute(None, sql_request))
         except Exception as e:
-            logger.error(
-                "Unable to retrieve tables and views from {} Oracle database using those informations : service:{}, host:{}, port:{}, username:{}, password:{}".format(
-                    database, service, host, port, username, password
-                )
-            )
-            logger.error(str(e))
+            logger.error("Unable to retrieve tables and views from " + db_desc)
+            logger.error(mask_secret(str(e), password))
             return uri, []
         li_tables_infos = geom_column_response + [
             row[0].split(".") + [None] + [None]
@@ -655,7 +652,7 @@ class DataBaseManager:
                 else:
                     logger.warning(
                         "Invalid {} connection loaded from db_connections.json file : {}".format(
-                            dbms, conn_dict
+                            dbms, {k: v for k, v in conn_dict.items() if k != "password"}
                         )
                     )
                     continue
