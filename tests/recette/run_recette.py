@@ -1,0 +1,245 @@
+"""Run acceptance scenarios of the Isogeo plugin inside a real QGIS (see README.md).
+
+Each run: build the plugin from a git ref (or the working tree) with its own
+tools/plugin_packager.py, install it in an isolated QGIS profile (--profiles-path under _runs/),
+copy the local config.json, _auth/ and _user/db_connections.json, then launch QGIS with
+harness/entry.py and wait for it to exit.
+
+Run (with QGIS's Python): "C:/Program Files/QGIS 3.44.8/apps/Python312/python.exe" run_recette.py
+    --ref worktree --scenarios smoke
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+RUNS = HERE / "_runs"
+# QGIS profiles live outside the repository: under _runs, plugin paths (3.7.1 embedded SDK) exceed
+# the 260 characters Windows limit and Python fails to import them.
+PROFILES = Path(os.environ.get("RECETTE_PROFILES", os.environ["LOCALAPPDATA"] + r"\isogeo_recette"))
+HARNESS_START_TIMEOUT = 120  # seconds: a plugin load error dialog blocks QGIS before the harness
+BOGUS_DB_NAME = "Recette KO"
+BOGUS_DB_PASSWORD = "recette-dummy-password-A8"  # pragma: allowlist secret
+PLUGIN_DIRNAME = "isogeo_search_engine"
+QGIS_ROOT = Path(os.environ.get("QGIS_ROOT", r"C:\Program Files\QGIS 3.44.8"))
+QGIS_INI = """[PythonPlugins]
+{plugin}=true
+
+[app]
+plugin_installer\\checkOnStart=false
+plugin_installer\\allowExperimental=false
+
+[locale]
+overrideFlag=true
+userLocale={locale}
+
+[qgis]
+checkVersion=false
+"""
+
+
+def git(*args, cwd=REPO):
+    proc = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    return proc.stdout
+
+
+def export_sources(ref: str, dest: Path):
+    """Copy the plugin sources of `ref` ("worktree" = current files, tracked or not ignored)."""
+    if ref == "worktree":
+        for rel in git("ls-files", "-c", "-o", "--exclude-standard").splitlines():
+            src = REPO / rel
+            if src.is_file() and not rel.startswith("tests/recette/"):
+                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest / rel)
+    else:
+        archive = dest.parent / "src.zip"
+        git("archive", "--format=zip", "-o", str(archive), ref)
+        with zipfile.ZipFile(archive) as zf:
+            zf.extractall(dest)
+
+
+def build_plugin(ref: str, plugins_dir: Path):
+    """Package the plugin like the release process does and extract the zip into plugins_dir."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "src"
+        src.mkdir()
+        export_sources(ref, src)
+        proc = subprocess.run(
+            [sys.executable, "tools/plugin_packager.py"], cwd=src, capture_output=True, text=True
+        )
+        if proc.returncode:
+            raise RuntimeError("plugin_packager failed:\n" + proc.stdout + proc.stderr)
+        with zipfile.ZipFile(src / "build" / "latest" / (PLUGIN_DIRNAME + ".zip")) as zf:
+            zf.extractall(plugins_dir)
+    allow_on_tested_qgis(plugins_dir / PLUGIN_DIRNAME / "metadata.txt")
+
+
+def allow_on_tested_qgis(metadata: Path):
+    """3.7.1 declares qgisMaximumVersion=3.41: raise it in the test copy only (code untouched) so
+    the reference version loads on the tested QGIS; the change is printed in the run output."""
+    text = metadata.read_text(encoding="utf-8")
+    patched = re.sub(r"(?m)^qgisMaximumVersion=3\.\d+$", "qgisMaximumVersion=3.99", text)
+    if patched != text:
+        metadata.write_text(patched, encoding="utf-8")
+        print("NOTE: qgisMaximumVersion raised to 3.99 in the test copy of", metadata.parent.name)
+
+
+def install_local_files(plugin_dir: Path):
+    """Local, git-ignored files: QA config, OAuth credentials (copied, never read), DB
+    connections."""
+    shutil.copy2(REPO / "config.json", plugin_dir / "config.json")
+    shutil.copytree(REPO / "_auth", plugin_dir / "_auth", dirs_exist_ok=True)
+    (plugin_dir / "_user").mkdir(exist_ok=True)
+    db_connections = REPO / "_user" / "db_connections.json"
+    if db_connections.is_file():
+        shutil.copy2(db_connections, plugin_dir / "_user" / "db_connections.json")
+        if os.environ.get("RECETTE_BOGUS_DB") == "1":
+            add_bogus_db_connection(plugin_dir / "_user" / "db_connections.json")
+
+
+def add_bogus_db_connection(db_file: Path):
+    """RECETTE_BOGUS_DB=1: append to the test copy an unreachable clone of the first PostgreSQL
+    connection, with a dummy password that can be looked for in the plugin logs (A8)."""
+    content = json.loads(db_file.read_text(encoding="utf-8"))
+    connections = content.get("PostgreSQL") or []
+    if connections:
+        bogus = dict(connections[0], connection_name=BOGUS_DB_NAME, host="127.0.0.1", port="1")
+        bogus["password"] = BOGUS_DB_PASSWORD
+        incomplete = dict(bogus, connection_name=BOGUS_DB_NAME + " incomplete", host="")
+        connections.extend([bogus, incomplete])  # unreachable / rejected as invalid at loading
+        db_file.write_text(json.dumps(content, indent=4), encoding="utf-8")
+
+
+def qgis_pg_connection_lines():
+    """RECETTE_QGIS_PG_CONNECTIONS="name1,name2": [PostgreSQL] lines of these QGIS connections in
+    the user's default profile, copied as they are (credentials included) and never printed."""
+    wanted = {n.strip() for n in os.environ.get("RECETTE_QGIS_PG_CONNECTIONS", "").split(",") if n}
+    if not wanted:
+        return []
+    from urllib.parse import unquote
+
+    user_ini = Path(os.environ["APPDATA"]) / "QGIS" / "QGIS3" / "profiles" / "default" / "QGIS"
+    lines, section = [], None
+    for line in (user_ini / "QGIS3.ini").read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("["):
+            section = line
+        elif section == "[PostgreSQL]" and line.startswith("connections\\"):
+            if unquote(line.split("\\")[1], encoding="latin-1") in wanted:
+                lines.append(line)
+    print("NOTE: {} QGIS PostgreSQL setting(s) copied for {}".format(len(lines), sorted(wanted)))
+    return lines
+
+
+def prepare_profile(profiles_path: Path, profile: str, ref: str, locale: str):
+    profile_dir = profiles_path / "profiles" / profile
+    plugins_dir = profile_dir / "python" / "plugins"
+    plugins_dir.mkdir(parents=True)
+    build_plugin(ref, plugins_dir)
+    install_local_files(plugins_dir / PLUGIN_DIRNAME)
+    ini = profile_dir / "QGIS" / "QGIS3.ini"
+    ini.parent.mkdir(parents=True)
+    ini_text = QGIS_INI.format(plugin=PLUGIN_DIRNAME, locale=locale)
+    pg_lines = qgis_pg_connection_lines()
+    if pg_lines:
+        ini_text += "\n[PostgreSQL]\n" + "\n".join(pg_lines) + "\n"
+    ini.write_text(ini_text, encoding="utf-8")
+    return profile_dir
+
+
+def update_plugin(profiles_path: Path, profile: str, ref: str):
+    """Like an update from the plugin manager: the plugin folder (with _user/) is replaced, the
+    profile settings (QSettings) are kept."""
+    plugins_dir = profiles_path / "profiles" / profile / "python" / "plugins"
+    shutil.rmtree(plugins_dir / PLUGIN_DIRNAME)
+    build_plugin(ref, plugins_dir)
+    install_local_files(plugins_dir / PLUGIN_DIRNAME)
+
+
+def launch_qgis(profiles_path: Path, profile: str, scenario: str, out_dir: Path, timeout: int):
+    env = dict(
+        os.environ, QGIS_ROOT=str(QGIS_ROOT), RECETTE_HOME=str(HERE), RECETTE_SCENARIO=scenario,
+        RECETTE_OUT=str(out_dir), RECETTE_PLUGIN=PLUGIN_DIRNAME,
+    )
+    cmd = [
+        "cmd", "/c", str(HERE / "launch_qgis.bat"), "--profiles-path", str(profiles_path),
+        "--profile", profile, "--nologo", "--noversioncheck", "--code",
+        str(HERE / "harness" / "entry.py"),
+    ]
+    proc = subprocess.Popen(cmd, env=env)
+    start = time.time()
+    while proc.poll() is None:
+        elapsed = time.time() - start
+        if elapsed > timeout or (elapsed > HARNESS_START_TIMEOUT and not out_dir.is_dir()):
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+            return "timeout" if out_dir.is_dir() else "harness_not_started"
+        time.sleep(2)
+    return proc.returncode
+
+
+def summarize(out_dir: Path, exit_code):
+    report_file = out_dir / "report.json"
+    if not report_file.is_file():
+        return {"scenario": out_dir.name, "exit": exit_code, "report": False}
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    kinds = [e["kind"] for e in report["events"]]
+    return {
+        "scenario": report["scenario"], "plugin_version": report["plugin_version"],
+        "exit": exit_code, "exceptions": kinds.count("exception"),
+        "harness_error": "harness_error" in kinds,
+        "failed_checks": [c["name"] for c in report["checks"] if not c["ok"]],
+        "passed_checks": [c["name"] for c in report["checks"] if c["ok"]],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ref", default="worktree", help='git ref or "worktree"')
+    parser.add_argument("--scenarios", default="smoke", help="comma-separated module names")
+    parser.add_argument("--locale", default="fr")
+    parser.add_argument("--timeout", type=int, default=600, help="seconds per QGIS launch")
+    parser.add_argument(
+        "--keep-profile", action="store_true",
+        help="reuse one profile for all scenarios (state persists between launches)",
+    )
+    parser.add_argument(
+        "--refs", help="one ref per scenario (with --keep-profile: plugin update between them)"
+    )
+    parser.add_argument("--label", default="", help="suffix of the run directory name")
+    args = parser.parse_args()
+
+    scenarios = args.scenarios.split(",")
+    refs = args.refs.split(",") if args.refs else [args.ref] * len(scenarios)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    name = "-".join(dict.fromkeys(refs)).replace("/", "-")
+    run_dir = RUNS / "{}_{}{}".format(stamp, name, "_" + args.label if args.label else "")
+    summaries = []
+    profile = previous_ref = None
+    for i, (scenario, ref) in enumerate(zip(scenarios, refs)):
+        profiles_path = PROFILES / run_dir.name / ("p" if args.keep_profile else "p{}".format(i))
+        if profile is None or not args.keep_profile:
+            profile = "recette"
+            prepare_profile(profiles_path, profile, ref, args.locale)
+        elif ref != previous_ref:
+            update_plugin(profiles_path, profile, ref)
+        previous_ref = ref
+        out_dir = run_dir / "{:02d}_{}".format(i, scenario)
+        exit_code = launch_qgis(profiles_path, profile, scenario, out_dir, args.timeout)
+        summaries.append(summarize(out_dir, exit_code))
+        print(json.dumps(summaries[-1], ensure_ascii=False))
+    (run_dir / "summary.json").write_text(json.dumps(summaries, indent=1), encoding="utf-8")
+    print("Run directory:", run_dir)
+
+
+if __name__ == "__main__":
+    main()
