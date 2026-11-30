@@ -42,6 +42,7 @@ sh tests/recette/run_all.sh [ref]                                               
 | `a3_md_attributes_resize` | Alias de la fiche de métadonnées alignés après redimensionnement de colonne |
 | `a4_order_persist` | Changement de tri : infobulle, `_current`, dernière recherche |
 | `a5_reload_open_dock` | Rechargement du plugin avec le dock ouvert |
+| `a5b_closed_docks` | Cycles fermeture / réouverture du dock puis rechargement dock fermé : aucun dock (même caché) ne doit rester dans la fenêtre QGIS |
 | `a6_regional_locale` | Traductions de la fiche avec une locale régionale (`--locale es_ES`) |
 | `c1_untrusted_cert` | Service HTTPS dont le certificat est refusé par `requests` mais accepté par QGIS |
 | `ab_add_layers` | Ajout d'une couche de chaque catégorie (fichier, PostGIS, Oracle, WMS, WFS, WMTS, EFS, EMS) ; avec `RECETTE_FOREIGN_CA=1`, `requests` ne fait plus confiance aux autorités des services (CA d'entreprise simulée) |
