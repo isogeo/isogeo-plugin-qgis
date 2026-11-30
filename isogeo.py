@@ -313,7 +313,7 @@ class Isogeo:
         # Commented next statement since it causes QGIS crashe when closing the docked window:
         if "_current" in self.form_mng.qs_mng.settings_mng.quicksearches_content:
             self.form_mng.qs_mng.write_params(self.tr("Last search"), "Last")
-        self.form_mng = None
+        self.discard_dock()
         self.pluginIsActive = False
         # close log file handler (will be re-opened in run())
         for h in logger.handlers[:]:
@@ -321,24 +321,38 @@ class Isogeo:
                 h.close()
                 logger.removeHandler(h)
 
+    def discard_dock(self):
+        """Take the dock out of the QGIS window and destroy it: left there (even hidden), it would
+        stay wired to this instance, also after a plugin reload or update. run() creates a new
+        one."""
+        self.iface.removeDockWidget(self.form_mng)
+        self.form_mng.deleteLater()
+        self.form_mng = None
+
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
-        # close plugin dock if still open
-        if self.pluginIsActive and self.form_mng is not None:
-            self.onClosePlugin()
-        # disconnect persistent signals from __init__
-        try:
-            self.api_requester.api_sig.disconnect(self.token_slot)
-            self.api_requester.api_sig.disconnect(self.informer.request_slot)
-            self.api_requester.search_sig.disconnect(self.search_slot)
-            self.api_requester.details_sig.disconnect(self.md_display.show_complete_md)
-            self.api_requester.shares_sig.disconnect(self.approps_mng.send_share_info)
-            self.authenticator.auth_sig.disconnect(self.auth_slot)
-            self.authenticator.ask_shares.disconnect(self.shares_slot)
-            self.approps_mng.shares_ready.disconnect(self.write_shares_info)
-            self.approps_mng.shares_ready.disconnect(self.informer.shares_slot)
-        except TypeError:
-            pass
+        if self.form_mng is not None:
+            if self.pluginIsActive:
+                self.onClosePlugin()  # closes and discards the dock
+            else:  # dock never opened, or still shown after an API error made the plugin inactive
+                self.discard_dock()
+        # disconnect persistent signals from __init__, each one even if another one fails
+        connections = (
+            (self.api_requester.api_sig, self.token_slot),
+            (self.api_requester.api_sig, self.informer.request_slot),
+            (self.api_requester.search_sig, self.search_slot),
+            (self.api_requester.details_sig, self.md_display.show_complete_md),
+            (self.api_requester.shares_sig, self.approps_mng.send_share_info),
+            (self.authenticator.auth_sig, self.auth_slot),
+            (self.authenticator.ask_shares, self.shares_slot),
+            (self.approps_mng.shares_ready, self.write_shares_info),
+            (self.approps_mng.shares_ready, self.informer.shares_slot),
+        )
+        for signal, slot in connections:
+            try:
+                signal.disconnect(slot)
+            except TypeError:
+                pass
         for action in self.actions:
             self.iface.removePluginWebMenu(self.tr("&Isogeo"), action)
             self.iface.removeToolBarIcon(action)
