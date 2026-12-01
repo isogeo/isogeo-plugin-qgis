@@ -716,10 +716,12 @@ class GeoServiceManager:
             else:
                 srs_id = False
 
-            # trying to set BBOX parameter as current map canvas extent
-            if "EPSG" in srs and srs_id and srs_code:
-                canvas_rectangle = iface.mapCanvas().extent()
-                canvas_crs = iface.mapCanvas().mapSettings().destinationCrs()
+            # trying to set BBOX parameter as current map canvas extent, which is null while the
+            # canvas has never displayed a layer (transforming it fails or gives an inverted BBOX)
+            canvas = iface.mapCanvas()
+            canvas_rectangle = canvas.extent()
+            if "EPSG" in srs and srs_id and srs_code and not canvas_rectangle.isEmpty():
+                canvas_crs = canvas.mapSettings().destinationCrs()
                 destination_crs = QgsCoordinateReferenceSystem(
                     int(srs_code), QgsCoordinateReferenceSystem.EpsgCrsId
                 )
