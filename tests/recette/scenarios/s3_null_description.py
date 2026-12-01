@@ -11,10 +11,10 @@ def run(h):
         candidates = common.load_probe(h)["lim_null_description"]
     common.open_plugin(h)
     f = h.form
-    common.ensure_results_shown(h)
     for md in candidates:
         f.txt_input.setText(md["title"])
         common.search_and_wait(h, lambda: h.click(f.btn_search_go))
+        common.ensure_results_shown(h)  # 3.7.1: results are shown on demand after each search
         row = common.find_row(f.tbl_result, md["title"])
         widget = f.tbl_result.cellWidget(row, 3) if row is not None else None
         if widget is not None and widget.isEnabled():
