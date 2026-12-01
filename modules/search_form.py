@@ -558,10 +558,15 @@ class SearchFormManager(IsogeoDockWidget):
         layer_names = [lyr.name() for lyr in QgsProject.instance().mapLayers().values()]
         if params.get("geofilter") == "mapcanvas":
             e = iface.mapCanvas().extent()
-            extent = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
-            params["extent"] = extent
-            params["epsg"] = plg_tools.get_map_crs()
-            params["coord"] = self.get_coords("canvas")
+            if e.isEmpty():
+                # null extent while the canvas has never displayed a layer: no coordinates, so no
+                # box sent and no extent stored to restore when the search is applied again
+                logger.info("Map canvas geofilter not applied: the map canvas has no extent yet.")
+            else:
+                extent = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
+                params["extent"] = extent
+                params["epsg"] = plg_tools.get_map_crs()
+                params["coord"] = self.get_coords("canvas")
         elif params.get("geofilter") in layer_names:
             params["coord"] = self.get_coords(params.get("geofilter"))
         else:

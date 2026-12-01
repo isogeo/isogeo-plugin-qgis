@@ -375,14 +375,9 @@ class ApiRequester(QObject):
         # Formatting the filters
         if filters != "":
             filters = "q=" + filters[:-1]
-        # Geographical filter
-        if params.get("geofilter") is not None:
-            if params.get("coord") is not False:
-                filters += "&box={0}&rel={1}".format(params.get("coord"), params.get("operation"))
-            else:
-                pass
-        else:
-            pass
+        # Geographical filter (no coordinates, e.g. map canvas without extent: no box)
+        if params.get("geofilter") is not None and params.get("coord"):
+            filters += "&box={0}&rel={1}".format(params.get("coord"), params.get("operation"))
         # Sorting order and direction
         if params.get("show"):
             filters += "&ob={0}&od={1}".format(params.get("ob"), params.get("od"))
