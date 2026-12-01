@@ -21,7 +21,7 @@ from pathlib import Path
 from qgis.core import Qgis, QgsApplication, QgsProject
 from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QApplication, QDialog, QMessageBox
-from qgis.utils import iface, plugins
+from qgis.utils import iface, plugin_times, plugins
 
 PLUGIN_KEY = os.environ.get("RECETTE_PLUGIN", "isogeo_search_engine")
 COMBOS = (
@@ -50,6 +50,7 @@ class Harness:
         self.visible_windows = set()
         self.answers = []
         self.finished = False
+        self.perf = None
         self._watcher = QTimer()
         self._watcher.setInterval(200)
         self._watcher.timeout.connect(self._watch_windows)
@@ -166,6 +167,26 @@ class Harness:
         cbb.setCurrentIndex(index)
         cbb.activated.emit(index)
         return True
+
+    def start_perf(self):
+        """Start the performance instruments (harness/perf.py); results go to perf.json."""
+        from harness.perf import Perf
+
+        self.perf = Perf()
+        self.perf.start()
+        self.log("perf_start", plugin_times={k: str(v) for k, v in plugin_times.items()})
+
+    def timed(self, label: str):
+        """Context manager timing a scenario step (requires start_perf)."""
+        return self.perf.timed(label)
+
+    def write_perf(self):
+        from harness.perf import api_timings
+
+        self.perf.stop()
+        report = dict(self.perf.report(), api=api_timings(self.events))
+        with open(self.out / "perf.json", "w", encoding="utf-8") as fh:
+            json.dump(report, fh, ensure_ascii=False, indent=1)
 
     def answer_next(self, answer):
         """Queue the answer to the next modal dialog: a QMessageBox.StandardButton, "accept" or
@@ -315,6 +336,13 @@ class Harness:
             return original(request_type, *args, **kwargs)
 
         req.send_request = send_request
+        original_handle = req.handle_reply
+
+        def handle_reply(reply, *args, **kwargs):  # bound by send_request at each request
+            self.log("api_reply", url=reply.url().toString()[:200], error=int(reply.error()))
+            return original_handle(reply, *args, **kwargs)
+
+        req.handle_reply = handle_reply
         for key in self.signal_counts:
             getattr(req, key + "_sig").connect(self._counter(key))
 
@@ -358,6 +386,8 @@ class Harness:
             return
         self.finished = True
         self.log("harness_finish")
+        if self.perf is not None:
+            self.write_perf()
         self.write_report()
         QTimer.singleShot(300, _quit_qgis)
 

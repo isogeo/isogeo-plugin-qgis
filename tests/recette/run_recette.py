@@ -123,6 +123,12 @@ def add_bogus_db_connection(db_file: Path):
         db_file.write_text(json.dumps(content, indent=4), encoding="utf-8")
 
 
+def read_user_ini():
+    """The user's default profile QGIS3.ini (may hold credentials: never print it)."""
+    profile = Path(os.environ["APPDATA"]) / "QGIS" / "QGIS3" / "profiles" / "default"
+    return (profile / "QGIS" / "QGIS3.ini").read_text(encoding="utf-8", errors="replace")
+
+
 def qgis_pg_connection_lines():
     """RECETTE_QGIS_PG_CONNECTIONS="name1,name2": [PostgreSQL] lines of these QGIS connections in
     the user's default profile, copied as they are (credentials included) and never printed."""
@@ -131,9 +137,8 @@ def qgis_pg_connection_lines():
         return []
     from urllib.parse import unquote
 
-    user_ini = Path(os.environ["APPDATA"]) / "QGIS" / "QGIS3" / "profiles" / "default" / "QGIS"
     lines, section = [], None
-    for line in (user_ini / "QGIS3.ini").read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in read_user_ini().splitlines():
         if line.startswith("["):
             section = line
         elif section == "[PostgreSQL]" and line.startswith("connections\\"):
@@ -152,11 +157,50 @@ def prepare_profile(profiles_path: Path, profile: str, ref: str, locale: str):
     ini = profile_dir / "QGIS" / "QGIS3.ini"
     ini.parent.mkdir(parents=True)
     ini_text = QGIS_INI.format(plugin=PLUGIN_DIRNAME, locale=locale)
-    pg_lines = qgis_pg_connection_lines()
-    if pg_lines:
-        ini_text += "\n[PostgreSQL]\n" + "\n".join(pg_lines) + "\n"
+    if os.environ.get("RECETTE_USER_SETTINGS") == "1":
+        ini_text = user_settings_with(ini_text)
+    else:
+        pg_lines = qgis_pg_connection_lines()
+        if pg_lines:
+            ini_text += "\n[PostgreSQL]\n" + "\n".join(pg_lines) + "\n"
     ini.write_text(ini_text, encoding="utf-8")
     return profile_dir
+
+
+def user_settings_with(overrides: str):
+    """RECETTE_USER_SETTINGS=1: the user's default profile QGIS3.ini (copied as is, never printed),
+    with the harness settings (plugin enabled, locale, no update check) written over it."""
+    text = read_user_ini()
+    if os.environ.get("RECETTE_DROP_NEWSFEED") == "1":  # QGIS news feed cache, see perf analysis
+        lines = text.splitlines()
+        kept = [line for line in lines if not line.startswith("NewsFeed\\")]
+        text = "\n".join(kept) + "\n"
+        print("NOTE: {} NewsFeed settings dropped".format(len(lines) - len(kept)))
+    section = None
+    for line in overrides.splitlines():
+        if line.startswith("["):
+            section = line
+        elif "=" in line:
+            text = set_ini_value(text, section, *line.split("=", 1))
+    print("NOTE: user QGIS settings copied into the test profile")
+    return text
+
+
+def set_ini_value(text: str, section: str, key: str, value: str):
+    """Set key=value in an ini section (QSettings format), adding the section or the key if
+    needed."""
+    lines = text.splitlines()
+    if section not in lines:
+        return text + "\n{}\n{}={}\n".format(section, key, value)
+    start = lines.index(section) + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("[")), len(lines))
+    for i in range(start, end):
+        if lines[i].split("=", 1)[0] == key:
+            lines[i] = "{}={}".format(key, value)
+            break
+    else:
+        lines.insert(start, "{}={}".format(key, value))
+    return "\n".join(lines) + "\n"
 
 
 def update_plugin(profiles_path: Path, profile: str, ref: str):
