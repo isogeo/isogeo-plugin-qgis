@@ -62,7 +62,7 @@ Variables d'environnement lues par `run_recette.py` lors de la préparation du p
 
 - `RECETTE_BOGUS_DB=1` : ajoute à la copie de test de `db_connections.json` un clone injoignable de la première connexion PostgreSQL, avec un mot de passe factice (`BOGUS_DB_PASSWORD`, qui contient `'` et `\` pour vérifier aussi le masquage de sa forme échappée).
 - `RECETTE_USER_SETTINGS=1` : le profil de test part du `QGIS3.ini` du profil `default` de l'utilisateur (copié tel quel, jamais affiché), sur lequel sont réécrits les réglages du harnais (plugin activé, langue, pas de vérification des mises à jour). Sert à mesurer les performances avec les réglages réels. Avec `RECETTE_DROP_NEWSFEED=1` en plus, les entrées `NewsFeed\` (cache du fil d'actualités QGIS) sont retirées de la copie.
-- `RECETTE_QGIS_PG_CONNECTIONS="Isogeo Test"` : recopie ces connexions PostgreSQL natives de QGIS depuis le profil `default` de l'utilisateur vers le profil de test (identifiants compris, jamais affichés). Utile car la connexion du fichier `db_connections.json` n'a pas les droits sur toutes les tables QA.
+- `RECETTE_QGIS_PG_CONNECTIONS="Isogeo Test"` : recopie ces connexions PostgreSQL natives de QGIS depuis le profil `default` de l'utilisateur vers le profil de test (identifiants compris, jamais affichés). Utile car la connexion du fichier `db_connections.json` n'a pas les droits sur toutes les tables QA. `run_all.sh` utilise `"Isogeo Test"` par défaut (vider la variable pour s'en passer).
 - `RECETTE_AUTH_DIR=_auth_recette` : identifiants copiés dans le profil de test à la place de `_auth/` (ceux de l'application du catalogue de recette, voir ci-dessous). `--catalog seed` le positionne tout seul.
 
 ## Catalogue de recette (`seed/`)

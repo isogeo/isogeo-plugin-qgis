@@ -9,6 +9,8 @@ REF="${1:-worktree}"
 BUGS="smoke,c2_reset,c3_reopen,c4_quicksearch_reclick,a1_concurrent_request,a3_md_attributes_resize,a4_order_persist,a5_reload_open_dock,a5b_closed_docks"
 AB="ab_add_layers,ab_metadata_sheets,c1_untrusted_cert"
 SEED="smoke,a3_md_attributes_resize,ab_add_layers,ab_metadata_sheets,c1_untrusted_cert,f1_file_layer,s3_null_description,g1_geofilter_layer"
+# QGIS PostgreSQL connection with rights on every QA table (the db_connections.json one has not)
+export RECETTE_QGIS_PG_CONNECTIONS="${RECETTE_QGIS_PG_CONNECTIONS-Isogeo Test}"
 
 "$PY" $RUN --ref "$REF" --scenarios probe_catalog --timeout 900
 for ref in "$REF" 3.7.1; do
@@ -17,7 +19,6 @@ for ref in "$REF" 3.7.1; do
     "$PY" $RUN --ref "$ref" --scenarios r1_token_expired,r2_network_loss --timeout 400 --label robustness
     "$PY" $RUN --ref "$ref" --scenarios f1_file_layer,q1_quicksearch_manage,g1_geofilter_layer,s3_null_description --timeout 400 --label extras
     RECETTE_FOREIGN_CA=1 "$PY" $RUN --ref "$ref" --scenarios ab_add_layers --timeout 900 --label corporate_ca
-    RECETTE_QGIS_PG_CONNECTIONS="Isogeo Test" "$PY" $RUN --ref "$ref" --scenarios ab_add_layers --timeout 900 --label pg_isogeo_test
     RECETTE_BOGUS_DB=1 "$PY" $RUN --ref "$ref" --scenarios a8_db_password_log --timeout 300 --label a8
     "$PY" $RUN --ref "$ref" --catalog seed --scenarios "$SEED" --timeout 900 --label seed
 done
