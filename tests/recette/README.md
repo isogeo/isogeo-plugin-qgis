@@ -56,6 +56,7 @@ sh tests/recette/run_all.sh [ref]                                               
 | `q1_quicksearch_manage` | Recherches rapides : création, renommage, renommage écrasant (réponse « Oui »), suppression ; listes, JSON et QSettings cohérents |
 | `g1_geofilter_layer` | Géofiltre sur une couche du projet |
 | `s3_null_description` | Ajout de couche depuis une fiche dont une limitation a une description nulle |
+| `g2_geofilter_empty_canvas` | Géofiltre « Emprise de la carte » dans un projet vide (carte en EPSG:4326 puis EPSG:2154) : pas de zone `box` absurde envoyée à l'API, pas d'étendue nulle enregistrée dans la recherche courante |
 | `w1_wfs_empty_canvas` | Ajout d'une couche WFS dans un projet vide : pas d'erreur ni de BBOX issue de l'étendue nulle du canevas ; une fois le canevas rempli, la BBOX est de nouveau envoyée |
 | `a8_db_password_log` | Avec `RECETTE_BOGUS_DB=1` : une connexion de base injoignable n'écrit pas son mot de passe dans les journaux |
 
