@@ -82,13 +82,18 @@ def ensure_results_shown(h):
 
 
 def find_row(tbl, title):
-    """Row of the results table whose title button matches `title` (exact match first)."""
+    """Row of the results table whose title button matches `title` (exact match first); whitespace
+    is normalized, the plugin wraps long titles with line breaks."""
+
+    def norm(text):
+        return " ".join(text.split()).lower()
+
     rows = range(tbl.rowCount())
-    texts = [(r, tbl.cellWidget(r, 0).text()) for r in rows if tbl.cellWidget(r, 0)]
+    texts = [(r, norm(tbl.cellWidget(r, 0).text())) for r in rows if tbl.cellWidget(r, 0)]
     for r, text in texts:
-        if text.strip().lower() == title.strip().lower():
+        if text == norm(title):
             return r
-    return next((r for r, text in texts if title.lower() in text.lower()), None)
+    return next((r for r, text in texts if norm(title) in text), None)
 
 
 def trigger_add(h, widget, option_index=0):

@@ -13,6 +13,8 @@ MAX_PAGES = 20
 MAX_TRIES = 3
 SERVICES = ("wms", "wfs", "wmts", "efs", "ems")
 CATEGORIES = SERVICES + ("postgis", "oracle", "file")
+# "Data file" add option in the plugin languages (i18n/*.ts)
+FILE_OPTIONS = ("data file", "donnée fichier", "datos del archivo", "arquivo de dados")
 
 
 def category(option_text):
@@ -23,7 +25,7 @@ def category(option_text):
         return "postgis"
     if prefix.startswith("oracle"):
         return "oracle"
-    return "file" if prefix.startswith(("fichier", "data file", "archivo", "arquivo")) else None
+    return "file" if prefix.startswith(FILE_OPTIONS) else None
 
 
 def row_options(widget):
