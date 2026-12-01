@@ -1,11 +1,14 @@
-"""S3: adding a layer from a metadata whose limitation has a null description (QA data found by
-probe_catalog) must not raise an exception; the limitation message is recorded for comparison."""
+"""S3: adding a layer from a metadata whose limitation has a null description (seed: the full sheet;
+QA: data found by probe_catalog) must not raise an exception; the limitation message is recorded."""
 
 from scenarios import common
 
 
 def run(h):
-    candidates = common.load_probe(h)["lim_null_description"]
+    if common.seeded():
+        candidates = common.seed_fixtures(h, "md_full")
+    else:
+        candidates = common.load_probe(h)["lim_null_description"]
     common.open_plugin(h)
     f = h.form
     common.ensure_results_shown(h)

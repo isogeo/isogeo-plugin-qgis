@@ -7,6 +7,9 @@ GEOSERVICE_FORMATS = ("wms", "wfs", "wmts", "efs", "ems")
 
 
 def run(h):
+    if common.seeded():  # needs real third-party services with such certificates
+        h.log("skipped", reason="needs the shared QA catalog (run without --catalog seed)")
+        return
     candidates = common.load_probe(h)["requests_ssl_fail_qgis_ok"]
     targets = [s for s in candidates if s.get("format") in GEOSERVICE_FORMATS]
     h.check("test_service_available", bool(targets))

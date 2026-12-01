@@ -34,6 +34,18 @@ def load_probe(h):
     return json.loads((Path(h.out).parents[1] / "probe_latest.json").read_text(encoding="utf-8"))
 
 
+def seeded():
+    """Run on the dedicated acceptance catalog (run_recette.py --catalog seed)."""
+    return os.environ.get("RECETTE_CATALOG") == "seed"
+
+
+def seed_fixtures(h, *keys):
+    """Seed manifest entries ({_id, title, type, format, wg}) of catalog_spec keys, in order."""
+    path = Path(h.out).parents[1] / "seed_manifest.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))["metadata"]
+    return [metadata[key] for key in keys]
+
+
 def open_metadata(h, md_id: str, timeout: float = 30):
     """Same slot as a click on a result title; returns the metadata dialog once filled."""
     since = h.signal_counts["details"]

@@ -19,8 +19,11 @@ def label_alignment(tbl):
 
 
 def run(h):
-    candidates = common.load_probe(h)["vector_with_attributes"]
-    md = max(candidates, key=lambda m: (m.get("aliases", 0), m["n"]))
+    if common.seeded():  # 12 attributes: long names, aliases, empty and missing aliases
+        (md,) = common.seed_fixtures(h, "md_full")
+    else:
+        candidates = common.load_probe(h)["vector_with_attributes"]
+        md = max(candidates, key=lambda m: (m.get("aliases", 0), m["n"]))
     h.log("metadata_chosen", **md)
     common.open_plugin(h)
     h.check("details_received", common.open_metadata(h, md["_id"]))

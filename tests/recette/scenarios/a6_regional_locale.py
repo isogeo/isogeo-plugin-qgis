@@ -18,7 +18,11 @@ def run(h):
     h.log("locale", locale=locale, lang=lang)
     common.open_plugin(h)
     dlg = h.plugin.md_display.complete_md
-    for md in common.load_probe(h)["vector_with_attributes"][:MAX_TRIES]:
+    if common.seeded():  # the full sheet has an author besides its point of contact
+        candidates = common.seed_fixtures(h, "md_full")
+    else:
+        candidates = common.load_probe(h)["vector_with_attributes"][:MAX_TRIES]
+    for md in candidates:
         common.open_metadata(h, md["_id"])
         other_contacts = dlg.val_ct_other.text()
         if other_contacts:

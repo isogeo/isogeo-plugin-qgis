@@ -15,10 +15,18 @@ def page_texts(dlg):
     }
 
 
+SEED_SAMPLES = (
+    "file_shp", "file_geotiff", "pg_nogeo", "md_resource", "srv_wms", "md_full", "md_minimal",
+)
+
+
 def run(h):
-    probe = common.load_probe(h)
-    samples = [md for mds in probe["samples"].values() for md in mds]
-    samples += probe["lim_null_description"][:2]
+    if common.seeded():
+        samples = common.seed_fixtures(h, *SEED_SAMPLES)
+    else:
+        probe = common.load_probe(h)
+        samples = [md for mds in probe["samples"].values() for md in mds]
+        samples += probe["lim_null_description"][:2]
     common.open_plugin(h)
     dlg = h.plugin.md_display.complete_md
     for md in samples:

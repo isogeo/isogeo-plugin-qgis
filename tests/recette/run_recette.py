@@ -264,7 +264,16 @@ def main():
         "--refs", help="one ref per scenario (with --keep-profile: plugin update between them)"
     )
     parser.add_argument("--label", default="", help="suffix of the run directory name")
+    parser.add_argument(
+        "--catalog", choices=("qa", "seed"), default="qa",
+        help="qa: shared QA catalog (_auth/); seed: acceptance catalog of seed/ (_auth_recette/)",
+    )
     args = parser.parse_args()
+    if args.catalog == "seed":
+        if not (RUNS / "seed_manifest.json").is_file():
+            sys.exit("No seed manifest: run seed/seed_catalog.py --apply first.")
+        os.environ.setdefault("RECETTE_AUTH_DIR", "_auth_recette")
+        os.environ["RECETTE_CATALOG"] = "seed"  # read by the scenarios (common.seeded)
 
     scenarios = args.scenarios.split(",")
     refs = args.refs.split(",") if args.refs else [args.ref] * len(scenarios)
