@@ -10,7 +10,7 @@ from pathlib import Path
 from qgis.core import QgsApplication
 
 from harness.core import PLUGIN_KEY
-from run_recette import BOGUS_DB_NAME, BOGUS_DB_PASSWORD
+from run_recette import BOGUS_DB_NAME, BOGUS_DB_PASSWORD_MARK
 from scenarios import common
 
 
@@ -32,7 +32,7 @@ def run(h):
     invalid_msg = "Invalid PostgreSQL connection"
     h.check("incomplete_connection_rejected", invalid_msg in texts["production log (_logs)"])
     for label, text in texts.items():
-        leaks = [line for line in text.splitlines() if BOGUS_DB_PASSWORD in line]
+        leaks = [line for line in text.splitlines() if BOGUS_DB_PASSWORD_MARK in line]
         key = label.split()[0]
         invalid = [line[:200] for line in leaks if invalid_msg in line]
         failed = [line[:200] for line in leaks if invalid_msg not in line]

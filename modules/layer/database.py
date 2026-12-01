@@ -3,6 +3,7 @@
 
 # Standard library
 import logging
+import re
 from configparser import ConfigParser
 from pathlib import Path
 from os import environ
@@ -109,8 +110,14 @@ arrow_cursor = QCursor(Qt.CursorShape(0))
 hourglass_cursor = QCursor(Qt.CursorShape(16))
 
 
+# password value of a QgsDataSourceUri connection string: quoted (\ and ' backslash-escaped) or bare
+PASSWORD_IN_URI = re.compile(r"(password=)('(?:[^'\\]|\\.)*'|\S+)")
+
+
 def mask_secret(text: str, secret: str) -> str:
-    """Hide a password in a log message, e.g. the connection string quoted by a database error."""
+    """Hide passwords in a log message: any password='...' of a quoted connection string (whatever
+    its escaping or its connection), then the given secret wherever else it appears."""
+    text = PASSWORD_IN_URI.sub(r"\1***", text)
     return text.replace(secret, "***") if secret else text
 
 
@@ -472,7 +479,8 @@ class DataBaseManager:
                 c = PostGisDBConnector(uri)
         except Exception as e:
             logger.warning(
-                "Failed to establish connection to {} PostGIS database using those informations : service:{}, host:{}, port:{}, username:{}".format(
+                "Failed to establish connection to {} PostGIS database using those informations : "
+                "service:{}, host:{}, port:{}, username:{}".format(
                     database, service, host, port, username
                 )
             )
@@ -507,8 +515,11 @@ class DataBaseManager:
 
         # build the connection URI and set the connection
         uri = self.build_connection_uri(service, host, port, username, password, database)
-        db_desc = "{} Oracle database using those informations : service:{}, host:{}, port:{}, username:{}".format(
-            database, service, host, port, username
+        db_desc = (
+            "{} Oracle database using those informations : "
+            "service:{}, host:{}, port:{}, username:{}".format(
+                database, service, host, port, username
+            )
         )
 
         try:

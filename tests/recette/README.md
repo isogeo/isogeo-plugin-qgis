@@ -59,7 +59,7 @@ sh tests/recette/run_all.sh [ref]                                               
 
 Variables d'environnement lues par `run_recette.py` lors de la préparation du profil :
 
-- `RECETTE_BOGUS_DB=1` : ajoute à la copie de test de `db_connections.json` un clone injoignable de la première connexion PostgreSQL, avec un mot de passe factice (`BOGUS_DB_PASSWORD`).
+- `RECETTE_BOGUS_DB=1` : ajoute à la copie de test de `db_connections.json` un clone injoignable de la première connexion PostgreSQL, avec un mot de passe factice (`BOGUS_DB_PASSWORD`, qui contient `'` et `\` pour vérifier aussi le masquage de sa forme échappée).
 - `RECETTE_QGIS_PG_CONNECTIONS="Isogeo Test"` : recopie ces connexions PostgreSQL natives de QGIS depuis le profil `default` de l'utilisateur vers le profil de test (identifiants compris, jamais affichés). Utile car la connexion du fichier `db_connections.json` n'a pas les droits sur toutes les tables QA.
 
 ## Résultats

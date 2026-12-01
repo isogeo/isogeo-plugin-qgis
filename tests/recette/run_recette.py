@@ -30,7 +30,9 @@ RUNS = HERE / "_runs"
 PROFILES = Path(os.environ.get("RECETTE_PROFILES", os.environ["LOCALAPPDATA"] + r"\isogeo_recette"))
 HARNESS_START_TIMEOUT = 120  # seconds: a plugin load error dialog blocks QGIS before the harness
 BOGUS_DB_NAME = "Recette KO"
-BOGUS_DB_PASSWORD = "recette-dummy-password-A8"  # pragma: allowlist secret
+# contains a quote and a backslash, which connection strings escape (A8: masking must still work)
+BOGUS_DB_PASSWORD = "recette-dummy-pa'ss\\word-A8"  # pragma: allowlist secret
+BOGUS_DB_PASSWORD_MARK = BOGUS_DB_PASSWORD.split("'")[0]  # found in the password escaped or not
 PLUGIN_DIRNAME = "isogeo_search_engine"
 QGIS_ROOT = Path(os.environ.get("QGIS_ROOT", r"C:\Program Files\QGIS 3.44.8"))
 QGIS_INI = """[PythonPlugins]
