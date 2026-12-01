@@ -36,6 +36,11 @@ MAX_QGIS_LOG_EVENTS = 1500
 BLOCKING_DIALOGS = ("QgsAuthSslErrorsDialog", "QgsCredentialDialog")  # QGIS prompts run with exec()
 
 
+def enum_int(value):
+    """Integer value of a Qt/QGIS enum: PyQt6 (QGIS 4) enums are not int subclasses."""
+    return int(getattr(value, "value", value))
+
+
 class Harness:
     def __init__(self, scenario: str, out_dir: Path):
         self.scenario = scenario
@@ -313,12 +318,12 @@ class Harness:
         def on_log(message, tag, level):
             if self.qgis_log_count < MAX_QGIS_LOG_EVENTS:
                 self.qgis_log_count += 1
-                self.log("qgis_log", tag=tag, level=int(level), message=message[:2000])
+                self.log("qgis_log", tag=tag, level=enum_int(level), message=message[:2000])
 
         def on_bar(_widget):
             item = iface.messageBar().currentItem()  # widgetAdded only passes a plain QWidget
             if item is not None:
-                level = int(item.level())
+                level = enum_int(item.level())
                 self.log("message_bar", title=item.title(), text=item.text(), level=level)
 
         QgsApplication.messageLog().messageReceived.connect(on_log)
@@ -339,7 +344,7 @@ class Harness:
         original_handle = req.handle_reply
 
         def handle_reply(reply, *args, **kwargs):  # bound by send_request at each request
-            self.log("api_reply", url=reply.url().toString()[:200], error=int(reply.error()))
+            self.log("api_reply", url=reply.url().toString()[:200], error=enum_int(reply.error()))
             return original_handle(reply, *args, **kwargs)
 
         req.handle_reply = handle_reply

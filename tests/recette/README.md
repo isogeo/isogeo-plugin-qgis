@@ -4,7 +4,7 @@ Harnais qui pilote le plugin dans QGIS 3.44 (Windows) sans intervention humaine 
 
 ## Prérequis
 
-- QGIS 3.44.8 installé dans `C:\Program Files\QGIS 3.44.8` (sinon variable d'environnement `QGIS_ROOT`).
+- QGIS 3.44.8 installé dans `C:\Program Files\QGIS 3.44.8` (sinon variable d'environnement `QGIS_ROOT`). QGIS 4 (Qt6) est aussi pris en charge : `QGIS_ROOT="C:\Program Files\QGIS 4.2.2"` (le lanceur détecte `apps\qgis` et Qt6, le profil de test reçoit un `QGIS4.ini`) ; la 3.7.1 ne tourne pas sous QGIS 4, donc pas de comparaison A/B ni de scénario de mise à jour depuis la 3.7.1.
 - À la racine du dépôt, les fichiers locaux non versionnés : `config.json` (pointant sur l'API QA), `_auth/` (identifiants, copiés dans le profil de test sans être lus), `_user/db_connections.json` (optionnel, pour les ajouts PostGIS / Oracle).
 - Lancer depuis Git Bash à la racine du dépôt, avec le Python de QGIS. Des fenêtres QGIS s'ouvrent et se ferment pendant les runs : ne pas cliquer dedans.
 
@@ -19,6 +19,7 @@ PY="C:/Program Files/QGIS 3.44.8/apps/Python312/python.exe"
 RECETTE_FOREIGN_CA=1 "$PY" tests/recette/run_recette.py --scenarios ab_add_layers        # CA d'entreprise simulée
 "$PY" tests/recette/run_recette.py --scenarios a6_regional_locale --locale es_ES        # autre langue QGIS
 "$PY" tests/recette/run_recette.py --catalog seed --scenarios smoke,ab_add_layers       # catalogue de recette
+QGIS_ROOT="C:\Program Files\QGIS 4.2.2" "$PY" tests/recette/run_recette.py --scenarios smoke  # QGIS 4
 sh tests/recette/run_all.sh [ref]                                                       # campagne complète
 "$PY" tests/recette/summarize.py --since 20261130-130000                               # tableau de synthèse
 ```

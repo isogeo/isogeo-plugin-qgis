@@ -8,6 +8,7 @@ from qgis.core import QgsRectangle
 from qgis.PyQt.QtCore import QSettings, Qt
 from qgis.utils import iface
 
+from harness.core import enum_int
 from scenarios import common
 
 PREFIX = "isogeo/user/quicksearches/"
@@ -25,7 +26,7 @@ def quicksearch_keys(name):
 
 def toggle_keyword(h, row, state):
     item = h.form.cbb_chck_kw.model().item(row)
-    h.log("keyword", row=row, text=item.text(), state=int(state))
+    h.log("keyword", row=row, text=item.text(), state=enum_int(state))
     item.setCheckState(state)
 
 

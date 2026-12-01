@@ -35,6 +35,10 @@ BOGUS_DB_PASSWORD = "recette-dummy-pa'ss\\word-A8"  # pragma: allowlist secret
 BOGUS_DB_PASSWORD_MARK = BOGUS_DB_PASSWORD.split("'")[0]  # found in the password escaped or not
 PLUGIN_DIRNAME = "isogeo_search_engine"
 QGIS_ROOT = Path(os.environ.get("QGIS_ROOT", r"C:\Program Files\QGIS 3.44.8"))
+# QGIS major version from the install folder name ("QGIS 4.2.2"): profile settings in
+# QGIS<major>.ini
+_major = re.match(r"QGIS (\d+)\.", QGIS_ROOT.name)
+QGIS_MAJOR = int(_major.group(1)) if _major else 3
 QGIS_INI = """[PythonPlugins]
 {plugin}=true
 
@@ -126,7 +130,8 @@ def add_bogus_db_connection(db_file: Path):
 
 
 def read_user_ini():
-    """The user's default profile QGIS3.ini (may hold credentials: never print it)."""
+    """The user's default profile QGIS3.ini (may hold credentials: never print it). QGIS 3 on
+    purpose, also when testing QGIS 4: the user's real settings and connections live there."""
     profile = Path(os.environ["APPDATA"]) / "QGIS" / "QGIS3" / "profiles" / "default"
     return (profile / "QGIS" / "QGIS3.ini").read_text(encoding="utf-8", errors="replace")
 
@@ -156,7 +161,7 @@ def prepare_profile(profiles_path: Path, profile: str, ref: str, locale: str):
     plugins_dir.mkdir(parents=True)
     build_plugin(ref, plugins_dir)
     install_local_files(plugins_dir / PLUGIN_DIRNAME)
-    ini = profile_dir / "QGIS" / "QGIS3.ini"
+    ini = profile_dir / "QGIS" / "QGIS{}.ini".format(QGIS_MAJOR)
     ini.parent.mkdir(parents=True)
     ini_text = QGIS_INI.format(plugin=PLUGIN_DIRNAME, locale=locale)
     if os.environ.get("RECETTE_USER_SETTINGS") == "1":
