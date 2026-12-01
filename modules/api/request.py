@@ -21,6 +21,14 @@ from qgis.PyQt.QtNetwork import QNetworkRequest, QNetworkReply, QSslError
 from .. import PLG_LOGGER_NAME
 
 logger = logging.getLogger(PLG_LOGGER_NAME)
+# reply errors are compared with named members, not codes: PyQt6 (QGIS 4) enums are neither equal
+# nor comparable to ints
+NetworkError = QNetworkReply.NetworkError
+PROXY_ERRORS = (
+    NetworkError.ProxyConnectionRefusedError, NetworkError.ProxyConnectionClosedError,
+    NetworkError.ProxyNotFoundError, NetworkError.ProxyTimeoutError,
+    NetworkError.ProxyAuthenticationRequiredError,
+)
 
 # ############################################################################
 # ########## Classes ###############
@@ -216,14 +224,14 @@ class ApiRequester(QObject):
                 except Exception as e:
                     logger.error("API's response content issue : {}".format(e))
         # error detected
-        if err != QNetworkReply.NetworkError.NoError:
+        if err != NetworkError.NoError:
             logger.info("Error detected : {} - {}".format(err, err_txt))
             # request aborted
-            if err == 5:
+            if err == NetworkError.OperationCanceledError:
                 logger.debug("Request canceled via a call to abort()")
                 return
             # authorization needed because token expired
-            elif err == 204:
+            elif err == NetworkError.AuthenticationRequiredError:
                 logger.debug("Token expired. Renewing it.")
                 if self.loopCount < 3:
                     self.loopCount += 1
@@ -235,11 +243,11 @@ class ApiRequester(QObject):
                     )
                     self.api_sig.emit("config_issue")
             # proxy issue
-            elif err >= 101 and err <= 105:
+            elif err in PROXY_ERRORS:
                 logger.error("Request to the API failed. Proxy issue code received")
                 self.api_sig.emit("proxy_issue")
             # invalid credentials
-            elif err == 302:
+            elif err == NetworkError.ProtocolInvalidOperationError:
                 logger.error("Request to the API failed. Creds may be invalid")
                 self.api_sig.emit("creds_issue")
             # unknown error
