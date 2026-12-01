@@ -1163,8 +1163,9 @@ class GeoServiceManager:
                     getCap_content = json.loads(bytes(reply.content()).decode("utf8"))
                     service_dict["reachable"] = 1
                 except Exception as e:
-                    error_msg = "{} <i>{}</i> - <b>Unable to access service capabilities</b>: {}".format(
-                        service_type, service_dict["getCap_url"], e
+                    error_msg = (
+                        "{} <i>{}</i> - <b>Unable to access service capabilities</b>: "
+                        "{}".format(service_type, service_dict["getCap_url"], e)
                     )
                     getCap_content = ""
                     service_dict["reachable"] = 0
