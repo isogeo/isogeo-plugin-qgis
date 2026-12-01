@@ -62,6 +62,16 @@ Variables d'environnement lues par `run_recette.py` lors de la préparation du p
 - `RECETTE_BOGUS_DB=1` : ajoute à la copie de test de `db_connections.json` un clone injoignable de la première connexion PostgreSQL, avec un mot de passe factice (`BOGUS_DB_PASSWORD`, qui contient `'` et `\` pour vérifier aussi le masquage de sa forme échappée).
 - `RECETTE_USER_SETTINGS=1` : le profil de test part du `QGIS3.ini` du profil `default` de l'utilisateur (copié tel quel, jamais affiché), sur lequel sont réécrits les réglages du harnais (plugin activé, langue, pas de vérification des mises à jour). Sert à mesurer les performances avec les réglages réels. Avec `RECETTE_DROP_NEWSFEED=1` en plus, les entrées `NewsFeed\` (cache du fil d'actualités QGIS) sont retirées de la copie.
 - `RECETTE_QGIS_PG_CONNECTIONS="Isogeo Test"` : recopie ces connexions PostgreSQL natives de QGIS depuis le profil `default` de l'utilisateur vers le profil de test (identifiants compris, jamais affichés). Utile car la connexion du fichier `db_connections.json` n'a pas les droits sur toutes les tables QA.
+- `RECETTE_AUTH_DIR=_auth_recette` : identifiants copiés dans le profil de test à la place de `_auth/` (ceux de l'application du catalogue de recette, voir ci-dessous).
+
+## Catalogue de recette (`seed/`)
+
+Pour ne plus dépendre du catalogue QA partagé, qui évolue, `seed/seed_catalog.py` crée en QA (et seulement en QA) un catalogue dédié décrit dans `seed/catalog_spec.py` : 2 groupes de travail, une application de groupe, un catalogue et un partage par groupe, 6 services (WMS, WFS, WMTS, EFS, EMS) et une soixantaine de fiches (fichiers de `data/`, tables PostGIS et Oracle, données diffusées par services, fiche complète, fiche minimale, fiches de remplissage pour la pagination et les filtres).
+
+- Réglages et identifiants : `.env` dans `seed/` ou `tests/recette/` (modèle `seed/.env.example`, jamais versionné ni affiché). Dépendance : `isogeo-pysdk` ≥ 3.11 dans le `.venv` de développement.
+- `seed_catalog.py` seul affiche le plan sans appeler l'API ; `--apply` crée ce qui manque (relançable sans doublon) ; `--apply --recreate` supprime puis recrée les fiches.
+- Le script écrit les identifiants de l'application dans `RECETTE_AUTH_DIR` (`client_secrets.json`) et la correspondance clé → identifiant des fiches dans `_runs/seed_manifest.json`.
+- Les fichiers de `data/` sont générés une fois par `data/make_data.py` (Python de QGIS, pour GDAL) et versionnés.
 
 ## Résultats
 

@@ -101,7 +101,9 @@ def install_local_files(plugin_dir: Path):
     """Local, git-ignored files: QA config, OAuth credentials (copied, never read), DB
     connections."""
     shutil.copy2(REPO / "config.json", plugin_dir / "config.json")
-    shutil.copytree(REPO / "_auth", plugin_dir / "_auth", dirs_exist_ok=True)
+    # RECETTE_AUTH_DIR=_auth_recette: credentials of the seeded acceptance application
+    auth_dir = REPO / (os.environ.get("RECETTE_AUTH_DIR") or "_auth")  # empty: not the repo root
+    shutil.copytree(auth_dir, plugin_dir / "_auth", dirs_exist_ok=True)
     (plugin_dir / "_user").mkdir(exist_ok=True)
     db_connections = REPO / "_user" / "db_connections.json"
     if db_connections.is_file():
