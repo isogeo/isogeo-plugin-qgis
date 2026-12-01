@@ -10,11 +10,11 @@ from qgis.core import QgsProject
 from qgis.PyQt.QtWidgets import QComboBox, QMessageBox
 
 
-def simulate_corporate_ca(h):
-    """If RECETTE_FOREIGN_CA=1: make `requests` (certifi) trust only one root unrelated to the
-    tested services, like behind a corporate CA / SSL inspection proxy; QGIS keeps trusting them
-    (Windows store). Returns True when the simulation is active."""
-    if os.environ.get("RECETTE_FOREIGN_CA") != "1":
+def simulate_corporate_ca(h, force=False):
+    """If RECETTE_FOREIGN_CA=1 (or force): make `requests` (certifi) trust only one root unrelated
+    to the tested services, like behind a corporate CA / SSL inspection proxy; QGIS keeps trusting
+    them (Windows store). Returns True when the simulation is active."""
+    if not force and os.environ.get("RECETTE_FOREIGN_CA") != "1":
         return False
     marker = "-----BEGIN CERTIFICATE-----"
     last_cert = marker + Path(certifi.where()).read_text(encoding="ascii").split(marker)[-1]

@@ -45,7 +45,7 @@ sh tests/recette/run_all.sh [ref]                                               
 | `a5_reload_open_dock` | Rechargement du plugin avec le dock ouvert |
 | `a5b_closed_docks` | Cycles fermeture / réouverture du dock puis rechargement dock fermé : aucun dock (même caché) ne doit rester dans la fenêtre QGIS |
 | `a6_regional_locale` | Traductions de la fiche avec une locale régionale (`--locale es_ES`) |
-| `c1_untrusted_cert` | Service HTTPS dont le certificat est refusé par `requests` mais accepté par QGIS |
+| `c1_untrusted_cert` | Par format (WMS, WFS, WMTS, EFS, EMS) : ajout depuis un service HTTPS dont le certificat est refusé par `requests` mais accepté par QGIS. Catalogue de recette : une donnée par format, `requests` rendu méfiant (CA d'entreprise simulée) ; catalogue QA : services trouvés par `probe_catalog` |
 | `ab_add_layers` | Ajout d'une couche de chaque catégorie (fichier, PostGIS, Oracle, WMS, WFS, WMTS, EFS, EMS) ; avec `RECETTE_FOREIGN_CA=1`, `requests` ne fait plus confiance aux autorités des services (CA d'entreprise simulée) |
 | `ab_metadata_sheets` | Ouverture de toutes les pages des fiches de chaque type de métadonnée |
 | `upgrade_setup`, `upgrade_check` | Mise à jour 3.7.1 → version testée (`--refs 3.7.1,worktree --keep-profile`) |
@@ -72,7 +72,7 @@ Pour ne plus dépendre du catalogue QA partagé, qui évolue, `seed/seed_catalog
 - Réglages et identifiants : `.env` dans `seed/` ou `tests/recette/` (modèle `seed/.env.example`, jamais versionné ni affiché). Dépendance : `isogeo-pysdk` ≥ 3.11 dans le `.venv` de développement.
 - `seed_catalog.py` seul affiche le plan sans appeler l'API ; `--apply` crée ce qui manque (relançable sans doublon) ; `--apply --recreate` supprime puis recrée les fiches.
 - Le script écrit les identifiants de l'application dans `RECETTE_AUTH_DIR` (`client_secrets.json`) et la correspondance clé → identifiant des fiches dans `_runs/seed_manifest.json`.
-- `run_recette.py --catalog seed` lance les scénarios avec ces identifiants : le plugin ne voit alors que le catalogue de recette. Les scénarios qui s'appuyaient sur `probe_catalog` (`a3`, `a6`, `s3`, `ab_metadata_sheets`, `f1`) prennent leurs fiches dans le manifeste (`common.seed_fixtures`) ; `c1_untrusted_cert` est ignoré, car il dépend de services tiers dont le certificat est refusé par `requests`, absents du catalogue de recette. Sans `--catalog seed` (défaut `qa`), rien ne change : catalogue QA partagé et `probe_catalog`.
+- `run_recette.py --catalog seed` lance les scénarios avec ces identifiants : le plugin ne voit alors que le catalogue de recette. Les scénarios qui s'appuyaient sur `probe_catalog` (`a3`, `a6`, `c1`, `s3`, `ab_metadata_sheets`, `f1`) prennent leurs fiches dans le manifeste (`common.seed_fixtures`). Sans `--catalog seed` (défaut `qa`), rien ne change : catalogue QA partagé et `probe_catalog`.
 - Les fichiers de `data/` sont générés une fois par `data/make_data.py` (Python de QGIS, pour GDAL) et versionnés.
 
 ## Résultats

@@ -8,7 +8,7 @@ RUN="tests/recette/run_recette.py"
 REF="${1:-worktree}"
 BUGS="smoke,c2_reset,c3_reopen,c4_quicksearch_reclick,a1_concurrent_request,a3_md_attributes_resize,a4_order_persist,a5_reload_open_dock,a5b_closed_docks"
 AB="ab_add_layers,ab_metadata_sheets,c1_untrusted_cert"
-SEED="smoke,a3_md_attributes_resize,ab_add_layers,ab_metadata_sheets,f1_file_layer,s3_null_description,g1_geofilter_layer"
+SEED="smoke,a3_md_attributes_resize,ab_add_layers,ab_metadata_sheets,c1_untrusted_cert,f1_file_layer,s3_null_description,g1_geofilter_layer"
 
 "$PY" $RUN --ref "$REF" --scenarios probe_catalog --timeout 900
 for ref in "$REF" 3.7.1; do
