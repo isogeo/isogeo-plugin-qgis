@@ -1,7 +1,7 @@
 {
     "release-note": {
-        "fr": "* Première version compatible avec QGIS 4 et Qt6.\n* Refonte graphique de l'affichage des résultats de recherche.\n* Améliorations mineures.",
-        "en": "* First version compatible with QGIS 4 and Qt6.\n* Visual redesign of search results display.\n* Minor improvements."
+        "fr": "* Version stable pour QGIS 3.16 à 3.44 et QGIS 4.\n* Corrections du formulaire de recherche, des recherches rapides et du tri.\n* Corrections de l'ajout de géoservices (certificats d'entreprise, WFS sur carte vide) et du renouvellement de session sous QGIS 4.",
+        "en": "* Stable version for QGIS 3.16 to 3.44 and QGIS 4.\n* Search form, quick searches and sorting fixes.\n* Geoservice loading (corporate certificates, WFS on an empty map) and QGIS 4 session renewal fixes."
     },
     "compliance":{
         "api": {
