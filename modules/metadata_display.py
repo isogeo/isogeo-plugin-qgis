@@ -744,8 +744,8 @@ class MetadataDisplayer:
         # prepare geom feature
         feature = QgsFeature()
         # prepare coordinates transformation to match OSM WMTS srs
-        mercator = QgsCoordinateReferenceSystem(4326, QgsCoordinateReferenceSystem.EpsgCrsId)
-        pseudo_mercator = QgsCoordinateReferenceSystem(3857, QgsCoordinateReferenceSystem.EpsgCrsId)
+        mercator = QgsCoordinateReferenceSystem.fromEpsgId(4326)
+        pseudo_mercator = QgsCoordinateReferenceSystem.fromEpsgId(3857)
         coord_transformer = QgsCoordinateTransform(mercator, pseudo_mercator, QgsProject.instance())
 
         if envelope.get("type") == "Polygon":

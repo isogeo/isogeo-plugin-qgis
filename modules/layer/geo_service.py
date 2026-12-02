@@ -722,9 +722,7 @@ class GeoServiceManager:
             canvas_rectangle = canvas.extent()
             if "EPSG" in srs and srs_id and srs_code and not canvas_rectangle.isEmpty():
                 canvas_crs = canvas.mapSettings().destinationCrs()
-                destination_crs = QgsCoordinateReferenceSystem(
-                    int(srs_code), QgsCoordinateReferenceSystem.EpsgCrsId
-                )
+                destination_crs = QgsCoordinateReferenceSystem.fromEpsgId(int(srs_code))
                 coord_transformer = QgsCoordinateTransform(
                     canvas_crs, destination_crs, QgsProject.instance()
                 )
