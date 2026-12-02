@@ -111,12 +111,6 @@ stages:
       displayName: "Install - Dependencies"
 
     - script: |
-        python -m black --target-version=py37 .\isogeo.py
-        python -m black --target-version=py37 .\modules
-        python -m black --target-version=py37 .\ui
-      displayName: "Format - black code formatting"
-
-    - script: |
         flake8 ./isogeo.py --count --select=E9,F63,F7,F82 --show-source --statistics
         flake8 ./modules --count --select=E9,F63,F7,F82 --show-source --statistics
         flake8 ./isogeo.py --count --exit-zero --max-complexity=10 --max-line-length=100
