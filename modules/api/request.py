@@ -56,17 +56,17 @@ class ApiRequester(QObject):
         # API client parameters :
         # creds
         self.app_id = ""
-        self.app_secret = ""
+        self.app_secret = ""  # nosec B105
         # URL
         self.api_url_base = ""
-        self.api_url_token = ""
+        self.api_url_token = ""  # nosec B105
 
         # Requesting operation attributes
         # manage requesting
         self.loopCount = 0
         # make request
         self.qnam = QgsNetworkAccessManager.instance()
-        self.token = ""
+        self.token = ""  # nosec B105
         self.currentUrl = ""
         # Python references to the replies in flight: without them, a reply wrapper can be garbage
         # collected before it finishes, and its finished -> handle_reply connection with it

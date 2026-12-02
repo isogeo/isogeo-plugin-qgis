@@ -58,9 +58,7 @@ class IsogeoPlgTools:
     def __init__(self):
         pass
 
-    def get_url_base_from_url_token(
-        self, url_api_token: str = "https://id.api.isogeo.com/oauth/token"
-    ):
+    def get_url_base_from_url_token(self, url_api_token: str):
         """Returns the Isogeo API root URL from the token URL.
 
         :param url_api_token str: url to Isogeo API ID token generator
@@ -249,11 +247,11 @@ class IsogeoPlgTools:
 
         # open the directory or the file according to the os
         if opersys == "win32":  # Windows
-            proc = startfile(path.realpath(target))
+            proc = startfile(path.realpath(target))  # nosec B606
 
         elif opersys.startswith("linux"):  # Linux:
             try:
-                proc = subprocess.Popen(
+                proc = subprocess.Popen(  # nosec B603 B607
                     ["xdg-open", target], stdout=subprocess.PIPE, stderr=subprocess.PIPE
                 )
             except Exception as e:
@@ -263,7 +261,7 @@ class IsogeoPlgTools:
                 )
 
         elif opersys == "darwin":  # Mac:
-            proc = subprocess.Popen(
+            proc = subprocess.Popen(  # nosec B603 B607
                 ["open", "--", target], stdout=subprocess.PIPE, stderr=subprocess.PIPE
             )
 

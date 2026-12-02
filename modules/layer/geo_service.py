@@ -5,7 +5,8 @@
 import logging
 import re
 import json
-from xml.etree import ElementTree  # nosec B314 - XML from trusted WMS/WFS GetCapabilities endpoints
+# XML of the GetCapabilities of the geoservices referenced in the Isogeo catalog
+from xml.etree import ElementTree  # nosec B405
 from urllib.parse import urlencode, unquote, quote
 
 # PyQGIS

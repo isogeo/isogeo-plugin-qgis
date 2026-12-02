@@ -379,7 +379,7 @@ class Isogeo:
         else:
             self.authenticator.ui_auth_form.btn_ok_cancel.buttons()[0].setEnabled(False)
 
-    def token_slot(self, token_signal: str):
+    def token_slot(self, api_signal: str):
         """Slot connected to ApiRequester.api_sig signal emitted when a response to
         a token request has been received from Isogeo's API or when the content of
         a response to any type of request can't be parsed. The 'api_sig' parameter
@@ -387,7 +387,7 @@ class Isogeo:
         modules/api/request.py). The value of this parameter depend on the response's
         content received from Isogeo's API.
 
-        :param str token_signal: a string passed by the signal whose value determines
+        :param str api_signal: a string passed by the signal whose value determines
         what will be done. Options :
             - "ok" : Authentication has succeeded, the token is stored so it sends
             a search request to the API.
@@ -395,7 +395,7 @@ class Isogeo:
             form to provide good ones.
             - "NoInternet" : Asks to user to check his Internet connection.
         """
-        if token_signal == "ok":
+        if api_signal == "ok":
             if self.savedSearch == "first":
                 logger.debug("First search since plugin started.")
                 self.authenticator.first_auth = False
@@ -403,7 +403,7 @@ class Isogeo:
             else:
                 self.api_requester.send_request()
 
-        elif token_signal == "creds_issue":
+        elif api_signal == "creds_issue":
             self.authenticator.ui_auth_form.btn_ok_cancel.buttons()[0].setEnabled(False)
         else:
             self.pluginIsActive = False

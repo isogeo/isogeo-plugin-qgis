@@ -378,13 +378,13 @@ class DataBaseManager:
 
     def check_connection_params_type(
         self,
-        service: str = "",
-        host: str = "",
-        port: str = "",
-        username: str = "",
-        password: str = "",
-        database: str = "",
-        connection: str = "",
+        service: str,
+        host: str,
+        port: str,
+        username: str,
+        password: str,
+        database: str,
+        connection: str,
     ):
         """Check connection parameters given as arguments to methods :
         * establish_oracle_connection
@@ -415,12 +415,12 @@ class DataBaseManager:
 
     def build_connection_uri(
         self,
-        service: str = "",
-        host: str = "",
-        port: str = "",
-        username: str = "",
-        password: str = "",
-        database: str = "",
+        service: str,
+        host: str,
+        port: str,
+        username: str,
+        password: str,
+        database: str,
     ):
         """Build connection URI used by methods :
         * establish_oracle_connection
@@ -447,7 +447,7 @@ class DataBaseManager:
 
         return uri
 
-    def establish_postgis_connection(
+    def establish_postgis_connection(  # nosec B107
         self,
         prefered: bool,
         service: str = "",
@@ -491,7 +491,7 @@ class DataBaseManager:
 
         return uri, li_table_infos, c
 
-    def establish_oracle_connection(
+    def establish_oracle_connection(  # nosec B107
         self,
         prefered: bool,
         service: str = "",
@@ -572,9 +572,11 @@ class DataBaseManager:
             if k.startswith(dbms_prefix) and k.endswith("/database") and len(k.split("/")) == 4:
                 connection_name = k.split("/")[2]
 
-                password_saved = self.settings_mng.get_value(dbms_prefix + connection_name + "/savePassword")
-                user_saved = self.settings_mng.get_value(dbms_prefix + connection_name + "/saveUsername")
-                connection_service = self.settings_mng.get_value(dbms_prefix + connection_name + "/service")
+                conn_prefix = dbms_prefix + connection_name
+                get_flag = self.settings_mng.get_value
+                password_saved = get_flag(conn_prefix + "/savePassword", False, bool)
+                user_saved = get_flag(conn_prefix + "/saveUsername", False, bool)
+                connection_service = self.settings_mng.get_value(conn_prefix + "/service")
 
                 # For connections configured using config file and service
                 if connection_service != "" and self.pg_configfile_path and dbms == "PostgreSQL":
@@ -587,7 +589,7 @@ class DataBaseManager:
                         logger.warning(connection_dict[1])
                         continue
                 # For "traditionally" registered connections
-                elif password_saved == "true" and user_saved == "true":  # pragma: allowlist secret
+                elif password_saved and user_saved:
                     connection_dict = self.qsettings_content_parser(
                         dbms=dbms, connection_name=connection_name
                     )

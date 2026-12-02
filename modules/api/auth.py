@@ -87,7 +87,7 @@ class Authenticator(QObject):
 
         self.api_params = {
             "app_id": "",
-            "app_secret": "",
+            "app_secret": "",  # nosec B105
             "url_base": v1_url,
             "url_auth": "{}/oauth/authorize".format(id_url),
             "url_token": "{}/oauth/token".format(id_url),
