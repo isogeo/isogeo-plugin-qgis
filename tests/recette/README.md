@@ -74,7 +74,7 @@ Variables d'environnement lues par `run_recette.py` lors de la préparation du p
 
 Pour ne plus dépendre du catalogue QA partagé, qui évolue, `seed/seed_catalog.py` crée en QA (et seulement en QA) un catalogue dédié décrit dans `seed/catalog_spec.py` : 2 groupes de travail, une application de groupe, un catalogue et un partage par groupe, 6 services (WMS, WFS, WMTS, EFS, EMS) et une soixantaine de fiches (fichiers de `data/`, tables PostGIS et Oracle, données diffusées par services, fiche complète, fiche minimale, fiches de remplissage pour la pagination et les filtres).
 
-- Réglages et identifiants : `.env` dans `seed/` ou `tests/recette/` (modèle `seed/.env.example`, jamais versionné ni affiché). Dépendance : `isogeo-pysdk` ≥ 3.11 dans le `.venv` de développement.
+- Réglages et identifiants : `.env` dans `seed/` ou `tests/recette/` (modèle `seed/.env.example`, jamais versionné ni affiché). Dépendance : `isogeo-pysdk` ≥ 3.11.1 dans le `.venv` de développement.
 - `seed_catalog.py` seul affiche le plan sans appeler l'API ; `--apply` crée ce qui manque (relançable sans doublon) ; `--apply --recreate` supprime puis recrée les fiches.
 - Le script écrit les identifiants de l'application dans `RECETTE_AUTH_DIR` (`client_secrets.json`) et la correspondance clé → identifiant des fiches dans `_runs/seed_manifest.json`.
 - `run_recette.py --catalog seed` lance les scénarios avec ces identifiants : le plugin ne voit alors que le catalogue de recette. Les scénarios qui s'appuyaient sur `probe_catalog` (`a3`, `a6`, `c1`, `s3`, `ab_metadata_sheets`, `f1`) prennent leurs fiches dans le manifeste (`common.seed_fixtures`). Sans `--catalog seed` (défaut `qa`), rien ne change : catalogue QA partagé et `probe_catalog`.

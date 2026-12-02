@@ -6,7 +6,7 @@ RECETTE_AUTH_DIR (for the harness, never printed) and a manifest (key -> metadat
 tests/recette/_runs/seed_manifest.json.
 
 QA only. Settings and credentials: tests/recette/seed/.env or tests/recette/.env (see .env.example),
-never printed. Requires isogeo-pysdk >= 3.11 and python-dotenv (dev venv). From the repository root:
+never printed. Requires isogeo-pysdk >= 3.11.1 and python-dotenv (dev venv). From the repo root:
     .venv/Scripts/python.exe tests/recette/seed/seed_catalog.py                     # plan only
     .venv/Scripts/python.exe tests/recette/seed/seed_catalog.py --apply             # create
     .venv/Scripts/python.exe tests/recette/seed/seed_catalog.py --apply --recreate  # recreate
@@ -15,7 +15,6 @@ never printed. Requires isogeo-pysdk >= 3.11 and python-dotenv (dev venv). From 
 import argparse
 import datetime
 import functools
-import inspect
 import json
 import logging
 import os
@@ -48,25 +47,6 @@ SPEC_ONLY_KEYS = {
     "bbox",
 }
 LICENSE_LINK = "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
-
-
-def tolerate_unknown_api_fields():
-    """Workaround for isogeo-pysdk 3.11: its models raise TypeError on any field the API added since
-    (e.g. hasAIFunctionalities on workgroups), even inside its own create() methods. Patch their
-    __init__ to drop the fields they do not declare."""
-    from isogeo_pysdk import models
-
-    for cls in vars(models).values():
-        if not (inspect.isclass(cls) and hasattr(cls, "ATTR_TYPES")):
-            continue
-        params = inspect.signature(cls.__init__).parameters
-        if any(p.kind is p.VAR_KEYWORD for p in params.values()):
-            continue
-
-        def init(self, *args, _init=cls.__init__, _names=frozenset(params), **kwargs):
-            _init(self, *args, **{k: v for k, v in kwargs.items() if k in _names})
-
-        cls.__init__ = init
 
 
 def find_by_name(items, name, key=lambda item: item.get("name")):
@@ -246,27 +226,16 @@ class Seeder:
         self.write_credentials()
 
     def create_application(self, name):
-        """Direct request: the pysdk Application model does not send "kind" (confidential = with a
-        secret)."""
+        """Group application, confidential so that the API returns its client secret."""
         from isogeo_pysdk import Application
-        from isogeo_pysdk.checker import IsogeoChecker
 
-        payload = {"name": name, "type": "group", "kind": "confidential", "canHaveManyGroups": True}
-        response = self.isogeo.post(
-            url=self.isogeo.utils.get_request_base_url(route="applications"),
-            json=payload,
-            headers=self.isogeo.header,
-            proxies=self.isogeo.proxies,
-            verify=self.isogeo.ssl,
-            timeout=self.isogeo.timeout,
+        new = Application(name=name, type="group", kind="confidential", canHaveManyGroups=True)
+        created = self.call(
+            "create application " + name, self.isogeo.application.create, new, check_exists=0
         )
-        if isinstance(IsogeoChecker().check_api_response(response), tuple):
-            sys.exit(
-                "Application creation failed: {} {}".format(
-                    response.status_code, response.text[:300]
-                )
-            )
-        return Application(**response.json())
+        if not created:
+            sys.exit("Cannot go on without application '{}'.".format(name))
+        return created
 
     def write_credentials(self):
         """client_secrets.json for the plugin (format read by IsogeoPlgTools.credentials_loader)."""
@@ -404,12 +373,12 @@ class Seeder:
             title = spec.TITLE_PREFIX + srv["title"]
             if title in seeded:
                 md = self.isogeo.metadata.get(seeded[title], include=("layers",))
+                if not md.layers:  # layers autofill failed when it was created
+                    md = self.autofill_service(md)
             else:
                 md = self.create_service(wg, srv, title)
                 if md is None:
                     continue
-            if not md.layers or md.title != title:
-                md = self.autofill_service(md._id, title)
             self.services[srv["key"]] = md
             self.record(srv["key"], md._id, dict(srv, title=title, type="service", wg="1"))
             print("Service {:14} {} layer(s)".format(srv["key"], len(md.layers or [])))
@@ -433,21 +402,23 @@ class Seeder:
         )
         return md
 
-    def autofill_service(self, md_id, title):
-        """Fill the service layers from its GetCapabilities and set its title: the API does it on a
-        PATCH only, while pysdk update() (also used by services.create) forces PUT for services."""
-        url = self.isogeo.utils.get_request_base_url(route="resources/{}".format(md_id))
+    def autofill_service(self, md):
+        """Fill the service layers from its GetCapabilities, as services.create() does: the API does
+        it on a PATCH only, while pysdk metadata.update() forces PUT for services."""
+        url = self.isogeo.utils.get_request_base_url(route="resources/{}".format(md._id))
         response = self.isogeo.patch(
             url=url,
-            json={"title": title},
+            json={"title": md.title},
             headers=self.isogeo.header,
             proxies=self.isogeo.proxies,
             verify=self.isogeo.ssl,
             timeout=self.isogeo.timeout,
         )
         if not response.ok:
-            self.warn("autofill {}: {} {}".format(title, response.status_code, response.text[:200]))
-        return self.isogeo.metadata.get(md_id, include=("layers",))
+            self.warn(
+                "autofill {}: {} {}".format(md.title, response.status_code, response.text[:200])
+            )
+        return self.isogeo.metadata.get(md._id, include=("layers",))
 
     def service_layer(self, link):
         from isogeo_pysdk import ServiceLayer
@@ -536,8 +507,6 @@ class Seeder:
             self.call("limitation", self.isogeo.metadata.limitations.create, md, Limitation(**lim))
         for contact in entry.get("contacts", []):
             fields = {k: v for k, v in contact.items() if k != "role"}
-            # pysdk caches contact names for one workgroup only: contacts are seeded in workgroup 1
-            # only
             created = self.call(
                 "contact", self.isogeo.contact.create, wg._id, Contact(**fields), check_exists=1
             )
@@ -599,7 +568,6 @@ class Seeder:
 def connect():
     from isogeo_pysdk import Isogeo
 
-    tolerate_unknown_api_fields()
     isogeo = Isogeo(
         auth_mode="user_legacy",
         client_id=setting("ISOGEO_API_USER_LEGACY_CLIENT_ID"),
