@@ -63,8 +63,8 @@ sh tests/recette/run_all.sh                                                    #
 
 ## Formatage et linting
 
-- **black** : `black --target-version py37 --line-length 100`
-- **flake8** : `flake8 --max-complexity 10 --max-line-length 100`
+- **black** : `black --target-version py37 --line-length 150`
+- **flake8** : `flake8 --max-complexity 10 --max-line-length 150`
 - **pylint** : config dans `tools/pylintrc`
 
 ## Architecture des modules
