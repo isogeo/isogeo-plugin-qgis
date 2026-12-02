@@ -117,6 +117,7 @@ env*/*
 # isogeo api
 client_secrets.json
 _auth/
+_auth_recette/
 
 # logs
 _logs/

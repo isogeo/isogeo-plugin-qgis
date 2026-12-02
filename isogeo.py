@@ -313,7 +313,7 @@ class Isogeo:
         # Commented next statement since it causes QGIS crashe when closing the docked window:
         if "_current" in self.form_mng.qs_mng.settings_mng.quicksearches_content:
             self.form_mng.qs_mng.write_params(self.tr("Last search"), "Last")
-        self.form_mng = None
+        self.discard_dock()
         self.pluginIsActive = False
         # close log file handler (will be re-opened in run())
         for h in logger.handlers[:]:
@@ -321,24 +321,38 @@ class Isogeo:
                 h.close()
                 logger.removeHandler(h)
 
+    def discard_dock(self):
+        """Take the dock out of the QGIS window and destroy it: left there (even hidden), it would
+        stay wired to this instance, also after a plugin reload or update. run() creates a new
+        one."""
+        self.iface.removeDockWidget(self.form_mng)
+        self.form_mng.deleteLater()
+        self.form_mng = None
+
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
-        # close plugin dock if still open
-        if self.pluginIsActive and self.form_mng is not None:
-            self.onClosePlugin()
-        # disconnect persistent signals from __init__
-        try:
-            self.api_requester.api_sig.disconnect(self.token_slot)
-            self.api_requester.api_sig.disconnect(self.informer.request_slot)
-            self.api_requester.search_sig.disconnect(self.search_slot)
-            self.api_requester.details_sig.disconnect(self.md_display.show_complete_md)
-            self.api_requester.shares_sig.disconnect(self.approps_mng.send_share_info)
-            self.authenticator.auth_sig.disconnect(self.auth_slot)
-            self.authenticator.ask_shares.disconnect(self.shares_slot)
-            self.approps_mng.shares_ready.disconnect(self.write_shares_info)
-            self.approps_mng.shares_ready.disconnect(self.informer.shares_slot)
-        except TypeError:
-            pass
+        if self.form_mng is not None:
+            if self.pluginIsActive:
+                self.onClosePlugin()  # closes and discards the dock
+            else:  # dock never opened, or still shown after an API error made the plugin inactive
+                self.discard_dock()
+        # disconnect persistent signals from __init__, each one even if another one fails
+        connections = (
+            (self.api_requester.api_sig, self.token_slot),
+            (self.api_requester.api_sig, self.informer.request_slot),
+            (self.api_requester.search_sig, self.search_slot),
+            (self.api_requester.details_sig, self.md_display.show_complete_md),
+            (self.api_requester.shares_sig, self.approps_mng.send_share_info),
+            (self.authenticator.auth_sig, self.auth_slot),
+            (self.authenticator.ask_shares, self.shares_slot),
+            (self.approps_mng.shares_ready, self.write_shares_info),
+            (self.approps_mng.shares_ready, self.informer.shares_slot),
+        )
+        for signal, slot in connections:
+            try:
+                signal.disconnect(slot)
+            except TypeError:
+                pass
         for action in self.actions:
             self.iface.removePluginWebMenu(self.tr("&Isogeo"), action)
             self.iface.removeToolBarIcon(action)
@@ -547,6 +561,8 @@ class Isogeo:
         # tweaking (skipped on page/order/show navigation)
         if self._repopulate:
             plg_tools._ui_tweaker(ui_widgets=self.form_mng.cbbs_to_tweak)
+        else:
+            self.form_mng.update_order_tooltips()  # the order may just have changed
 
         # Formatting auto-show checkbox according to the number of results
         if self.results_count == 0:
@@ -561,8 +577,8 @@ class Isogeo:
                 page_index=self.page_index,
                 results_count=self.results_count,
             )
-        if self._repopulate:
-            self.form_mng.qs_mng.write_params("_current", search_kind="Current")
+        # also after order/page/auto-show changes, so that the last search keeps them
+        self.form_mng.qs_mng.write_params("_current", search_kind="Current")
 
         # Re enable all user input fields now the search function is
         # finished.
@@ -583,15 +599,13 @@ class Isogeo:
             self.form_mng.switch_widgets_on_and_off(0)  # disable search form
             # check if selected search can be found
             if selected_search in saved_searches:
-                self.savedSearch = selected_search
-                search_params = saved_searches.get(selected_search)
+                search_name = selected_search
                 logger.debug(
                     "Quicksearch found in saved searches and related search params have just been loaded from it."
                 )
             elif selected_search not in saved_searches and "_default" in saved_searches:
                 logger.warning("Selected search ({}) not found. '_default' will be used instead.".format(selected_search))
-                self.savedSearch = "_default"
-                search_params = saved_searches.get("_default")
+                search_name = "_default"
             else:
                 logger.warning(
                     "Selected search ({}) and '_default' do not exist.".format(selected_search)
@@ -603,9 +617,25 @@ class Isogeo:
                 )
                 self.form_mng.switch_widgets_on_and_off(1)
                 return
+            search_params = saved_searches.get(search_name)
+
+            # load request
+            saved_url = search_params.get("url")
+            if "_lang=" in saved_url:
+                qs_url = re.sub(r"_lang=[^&]*", f"_lang={self.lang}", saved_url)
+            else:
+                qs_url = saved_url + f"&_lang={self.lang}"
+            # Same quicksearch as the one displayed (e.g. re-clicked): leave the state untouched
+            if qs_url == self._last_search_url:
+                logger.debug("Quicksearch skipped (URL unchanged)")
+                self.form_mng.switch_widgets_on_and_off(1)
+                if not self.showResult:
+                    self.form_mng.disable_results_widgets()
+                return
+            self.savedSearch = search_name
 
             # Restore auto-show state from quicksearch
-            auto_show = self._restore_auto_show(search_params)
+            self._restore_auto_show(search_params)
 
             # Check projection settings in loaded search params
             if "epsg" in search_params:
@@ -638,19 +668,6 @@ class Isogeo:
                     else:
                         logger.warning("No valid CRS could be build, neither from '{}' nor from '{}'".format(str(search_params.get("epsg")), "EPSG:" + str(search_params.get("epsg"))))
 
-            # load request
-            saved_url = search_params.get("url")
-            if "_lang=" in saved_url:
-                qs_url = re.sub(r"_lang=[^&]*", f"_lang={self.lang}", saved_url)
-            else:
-                qs_url = saved_url + f"&_lang={self.lang}"
-            # Skip if same quicksearch URL as current (e.g. re-clicked same quicksearch)
-            if qs_url == self.api_requester.currentUrl:
-                logger.debug("Quicksearch skipped (URL unchanged)")
-                self.form_mng.switch_widgets_on_and_off(1)
-                if not auto_show:
-                    self.form_mng.disable_results_widgets()
-                return
             self.page_index = 1
             self._repopulate = True
             self._last_search_url = qs_url
@@ -667,7 +684,7 @@ class Isogeo:
                 self.old_text = search_params.get("text")
 
                 # Restore auto-show state from _default quicksearch
-                auto_show = self._restore_auto_show(search_params)
+                self._restore_auto_show(search_params)
 
                 self._repopulate = True
                 saved_url = search_params.get("url")
@@ -683,19 +700,15 @@ class Isogeo:
             else:
                 logger.debug("No quicksearch selected.")
 
-    def _restore_auto_show(self, search_params: dict) -> bool:
+    def _restore_auto_show(self, search_params: dict):
         """Restore auto-show state from quicksearch params.
 
         :param dict search_params: quicksearch params dict containing a 'show' key.
-        :returns: resolved auto_show value
-        :rtype: bool
         """
-        auto_show = search_params.get("show") in (True, "true", "True")
-        self.showResult = auto_show
+        self.showResult = search_params.get("show") in (True, "true", "True")
         self.form_mng.chk_auto_show.blockSignals(True)
-        self.form_mng.chk_auto_show.setChecked(auto_show)
+        self.form_mng.chk_auto_show.setChecked(self.showResult)
         self.form_mng.chk_auto_show.blockSignals(False)
-        return auto_show
 
     def edited_search(self):
         """On the QLine edited signal, decide wether a search has to be launched."""
@@ -736,6 +749,8 @@ class Isogeo:
         # clear widgets
         self.form_mng.reinit_widgets()
         self.old_text = self.form_mng.txt_input.text()
+        # widgets have just been cleared: the search must be sent even if its URL is unchanged
+        self._last_search_url = None
         # launch search
         self.search()
 

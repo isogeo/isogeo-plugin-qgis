@@ -672,23 +672,41 @@ class SettingsManager(QSettings):
             else:
                 pass
 
-        for quicksearch_name in quicksearches_content:
-            quicksearch_url = quicksearches_content.get(quicksearch_name).get("url")
+        for quicksearch_name, quicksearch in quicksearches_content.items():
+            quicksearch_url = quicksearch.get("url")
             if self.api_base_url not in quicksearch_url or re.search(self.lang_url_param_regex, quicksearch_url):
                 cleaned_url = self.clean_quicksearch_url(quicksearch_url)
-                quicksearches_content[quicksearch_name]["url"] = cleaned_url
+                quicksearch["url"] = cleaned_url
                 logger.warning(
                     "'{}' quicksearch : URL {} replaced with {}.".format(
                         quicksearch_name, quicksearch_url, cleaned_url
                     )
                 )
-            if "lang" in quicksearches_content.get(quicksearch_name):
-                del quicksearches_content[quicksearch_name]["lang"]
+            if "lang" in quicksearch:
+                del quicksearch["lang"]
+            self.drop_stale_quicksearch_params(quicksearch_name, quicksearch)
 
         self.update_quicksearches_json(quicksearches_content)
         self.update_quicksearches_qsettings(quicksearches_content)
 
         return quicksearches_content
+
+    @staticmethod
+    def drop_stale_quicksearch_params(name: str, quicksearch: dict):
+        """Remove the geofilter and keyword params a quicksearch URL doesn't use: the URL is what
+        is searched. Plugin 4.0.0 left such keys in QSettings when overwriting a quicksearch, and
+        applying it then moved the map canvas and checked keywords."""
+        url = quicksearch.get("url", "")
+        keywords = [p for p in quicksearch if p.startswith("keyword_")]
+        stale = [p for p in keywords if str(quicksearch[p]) not in url]
+        if "coord" in quicksearch and "box={}".format(quicksearch["coord"]) not in url:
+            stale.append("coord")
+        if quicksearch.get("geofilter") != "mapcanvas":
+            stale += [p for p in ("epsg", "extent") if p in quicksearch]
+        for param in stale:
+            del quicksearch[param]
+        if stale:
+            logger.warning("'{}' quicksearch : obsolete params removed: {}".format(name, stale))
 
     def update_quicksearches_json(self, content: dict):
 
@@ -696,7 +714,8 @@ class SettingsManager(QSettings):
         return
 
     def write_quicksearches_qsettings(self, name: str, content: dict):
-
+        # replace, not merge: keys absent from content (epsg, keyword_N...) must not survive
+        self._remove_quicksearch_qsettings(name)
         for quicksearch_param in content:
             quicksearch_param_value = content[quicksearch_param]
             if quicksearch_param != "labels":
@@ -723,6 +742,9 @@ class SettingsManager(QSettings):
         self.remove("{}{}".format(self.quicksearch_prefix, name))
 
     def save_quicksearch(self, name: str, content: dict):
+        # unchanged (e.g. "_current" after a page change): spare the JSON and QSettings writes
+        if self.quicksearches_content.get(name) == content:
+            return
         self.quicksearches_content[name] = content
         self.update_quicksearches_json(self.quicksearches_content)
         self.write_quicksearches_qsettings(name, content)

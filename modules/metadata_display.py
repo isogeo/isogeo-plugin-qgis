@@ -264,7 +264,9 @@ _TRANSLATIONS = {
 
 
 def _tr(locale, subdomain, key):
-    return _TRANSLATIONS.get(locale, _TRANSLATIONS["en"]).get(subdomain, {}).get(key, key)
+    # regional locales (es_ES, fr_FR...) fall back on their language, as the UI translation does
+    translations = _TRANSLATIONS.get(locale) or _TRANSLATIONS.get(locale[:2], _TRANSLATIONS["en"])
+    return translations.get(subdomain, {}).get(key, key)
 
 
 # ############################################################################
@@ -303,6 +305,10 @@ class MetadataDisplayer:
         )
 
         self.complete_md.closingPlugin.connect(self.complete_md_closed)
+        # connected once: the attributes table is reused by every sheet
+        self.complete_md.tbl_attributes.horizontalHeader().sectionResized.connect(
+            self.resize_alias_labels
+        )
 
         self.complete_md.wid_bbox.setCanvasColor(Qt.GlobalColor.white)
         self.complete_md.wid_bbox.enableAntiAliasing(True)
@@ -418,12 +424,6 @@ class MetadataDisplayer:
             alias_column_width = tbl_attr.horizontalHeader().sectionSize(1)
             for i in range(idx):
                 tbl_attr.cellWidget(i, 1).setMaximumWidth(alias_column_width)
-
-            try:
-                tbl_attr.horizontalHeader().sectionResized.disconnect()
-            except TypeError:
-                pass
-            tbl_attr.horizontalHeader().sectionResized.connect(self.resize_alias_labels)
 
         else:
             menu_list = self.complete_md.li_menu

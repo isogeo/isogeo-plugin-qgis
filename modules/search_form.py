@@ -205,7 +205,7 @@ class SearchFormManager(IsogeoDockWidget):
                 tag_code = selected_keywords[i]
                 item = QStandardItem()
                 # format combobox item label fit the widget width
-                tag_label_width = cbb_chck_kw_fm.size(0,tag_label).width()
+                tag_label_width = cbb_chck_kw_fm.size(0, tag_label).width()
                 if tag_label_width > cbb_chck_kw_width:
                     item.setText(cbb_chck_kw_fm.elidedText(tag_label, Qt.TextElideMode.ElideRight, cbb_chck_kw_width))
                     item.setToolTip(tag_code)
@@ -222,7 +222,7 @@ class SearchFormManager(IsogeoDockWidget):
             for tag_label, tag_code in tags_keywords.items():
                 item = QStandardItem()
                 # format combobox item label fit the widget width
-                tag_label_width = cbb_chck_kw_fm.size(0,tag_label).width()
+                tag_label_width = cbb_chck_kw_fm.size(0, tag_label).width()
                 if tag_label_width > cbb_chck_kw_width:
                     item.setText(cbb_chck_kw_fm.elidedText(tag_label, Qt.TextElideMode.ElideRight, cbb_chck_kw_width))
                     item.setToolTip(tag_label)
@@ -296,7 +296,7 @@ class SearchFormManager(IsogeoDockWidget):
 
             for i in range(cbb.count()):
                 item_label = cbb.itemText(i)
-                item_label_width = cbb_fm.size(0,item_label).width()
+                item_label_width = cbb_fm.size(0, item_label).width()
                 if item_label_width > cbb_width:
                     cbb.setItemText(i, cbb_fm.elidedText(item_label, Qt.TextElideMode.ElideRight, cbb_width))
                     cbb.setItemData(i, item_label, Qt.ItemDataRole.ToolTipRole)
@@ -406,14 +406,18 @@ class SearchFormManager(IsogeoDockWidget):
         for cbb in self.cbbs_to_tweak:
             cbb.blockSignals(False)
 
+        self.update_order_tooltips()
+
+        return
+
+    def update_order_tooltips(self):
+        """Order comboboxes text is transparent: their tooltip is the only readable label."""
         self.cbb_ob.setToolTip(
             self.tr("Order by: ", context=__class__.__name__) + self.cbb_ob.currentText()
         )
         self.cbb_od.setToolTip(
             self.tr("Order direction: ", context=__class__.__name__) + self.cbb_od.currentText()
         )
-
-        return
 
     def fill_tbl_result(self, results: list, page_index: int, results_count: int):
         """Called by Isogeo.search_slot method. It sets some widgets' statuts
@@ -554,10 +558,15 @@ class SearchFormManager(IsogeoDockWidget):
         layer_names = [lyr.name() for lyr in QgsProject.instance().mapLayers().values()]
         if params.get("geofilter") == "mapcanvas":
             e = iface.mapCanvas().extent()
-            extent = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
-            params["extent"] = extent
-            params["epsg"] = plg_tools.get_map_crs()
-            params["coord"] = self.get_coords("canvas")
+            if e.isEmpty():
+                # null extent while the canvas has never displayed a layer: no coordinates, so no
+                # box sent and no extent stored to restore when the search is applied again
+                logger.info("Map canvas geofilter not applied: the map canvas has no extent yet.")
+            else:
+                extent = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
+                params["extent"] = extent
+                params["epsg"] = plg_tools.get_map_crs()
+                params["coord"] = self.get_coords("canvas")
         elif params.get("geofilter") in layer_names:
             params["coord"] = self.get_coords(params.get("geofilter"))
         else:

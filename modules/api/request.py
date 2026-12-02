@@ -21,6 +21,14 @@ from qgis.PyQt.QtNetwork import QNetworkRequest, QNetworkReply, QSslError
 from .. import PLG_LOGGER_NAME
 
 logger = logging.getLogger(PLG_LOGGER_NAME)
+# reply errors are compared with named members, not codes: PyQt6 (QGIS 4) enums are neither equal
+# nor comparable to ints
+NetworkError = QNetworkReply.NetworkError
+PROXY_ERRORS = (
+    NetworkError.ProxyConnectionRefusedError, NetworkError.ProxyConnectionClosedError,
+    NetworkError.ProxyNotFoundError, NetworkError.ProxyTimeoutError,
+    NetworkError.ProxyAuthenticationRequiredError,
+)
 
 # ############################################################################
 # ########## Classes ###############
@@ -60,7 +68,9 @@ class ApiRequester(QObject):
         self.qnam = QgsNetworkAccessManager.instance()
         self.token = ""
         self.currentUrl = ""
-        self.request = None
+        # Python references to the replies in flight: without them, a reply wrapper can be garbage
+        # collected before it finishes, and its finished -> handle_reply connection with it
+        self.pending_replies = set()
 
     def setup_api_params(self, dict_params: dict):
         """Store API parameters of the application (URLs and credentials) in class
@@ -135,30 +145,26 @@ class ApiRequester(QObject):
             - 'shares'
         """
         logger.info("-------------- Sending a '{}' request --------------".format(request_type))
-        # disconnect previous reply before replacing it
-        if isinstance(self.request, QNetworkReply):
-            try:
-                self.request.sslErrors.disconnect()
-                self.request.finished.disconnect()
-            except RuntimeError:
-                pass  # Qt object already destroyed, that's fine
         # creating the QNetworkRequest appropriate to the request_type
         request = self.create_request(request_type)
         # post request for 'token' request
         if request_type == "token":
             data = QByteArray()
             data.append(urlencode({"grant_type": "client_credentials"}).encode())
-            self.request = self.qnam.post(request, data)
+            reply = self.qnam.post(request, data)
         # get request for other
         else:
-            self.request = self.qnam.get(request)
+            reply = self.qnam.get(request)
         # to catch SSL errors
         # (see https://github.com/isogeo/isogeo-plugin-qgis/issues/266)
-        self.request.sslErrors.connect(self.ssl_error_catcher)
+        reply.sslErrors.connect(self.ssl_error_catcher)
         # since https://github.com/isogeo/isogeo-plugin-qgis/issues/288, the slot is
         # connected to the request's signal and no more to QgsNetworkAccessManager's one
         # because otherwise, the plugin doesn't work on QGIS 3.6.x
-        self.request.finished.connect(partial(self.handle_reply, self.request))
+        # Each reply keeps its own handler until handle_reply frees it, even if another request
+        # is sent meanwhile (otherwise the UI would stay disabled).
+        reply.finished.connect(partial(self.handle_reply, reply))
+        self.pending_replies.add(reply)
         return
 
     def handle_reply(self, reply: QNetworkReply):
@@ -191,6 +197,7 @@ class ApiRequester(QObject):
 
         :param QNetworkReply reply: Isogeo API response
         """
+        self.pending_replies.discard(reply)
         err = reply.error()
         err_txt = reply.errorString()
         # retrieving API reply content and origin request's URL
@@ -217,14 +224,14 @@ class ApiRequester(QObject):
                 except Exception as e:
                     logger.error("API's response content issue : {}".format(e))
         # error detected
-        if err != QNetworkReply.NetworkError.NoError:
+        if err != NetworkError.NoError:
             logger.info("Error detected : {} - {}".format(err, err_txt))
             # request aborted
-            if err == 5:
+            if err == NetworkError.OperationCanceledError:
                 logger.debug("Request canceled via a call to abort()")
                 return
             # authorization needed because token expired
-            elif err == 204:
+            elif err == NetworkError.AuthenticationRequiredError:
                 logger.debug("Token expired. Renewing it.")
                 if self.loopCount < 3:
                     self.loopCount += 1
@@ -236,11 +243,11 @@ class ApiRequester(QObject):
                     )
                     self.api_sig.emit("config_issue")
             # proxy issue
-            elif err >= 101 and err <= 105:
+            elif err in PROXY_ERRORS:
                 logger.error("Request to the API failed. Proxy issue code received")
                 self.api_sig.emit("proxy_issue")
             # invalid credentials
-            elif err == 302:
+            elif err == NetworkError.ProtocolInvalidOperationError:
                 logger.error("Request to the API failed. Creds may be invalid")
                 self.api_sig.emit("creds_issue")
             # unknown error
@@ -376,14 +383,9 @@ class ApiRequester(QObject):
         # Formatting the filters
         if filters != "":
             filters = "q=" + filters[:-1]
-        # Geographical filter
-        if params.get("geofilter") is not None:
-            if params.get("coord") is not False:
-                filters += "&box={0}&rel={1}".format(params.get("coord"), params.get("operation"))
-            else:
-                pass
-        else:
-            pass
+        # Geographical filter (no coordinates, e.g. map canvas without extent: no box)
+        if params.get("geofilter") is not None and params.get("coord"):
+            filters += "&box={0}&rel={1}".format(params.get("coord"), params.get("operation"))
         # Sorting order and direction
         if params.get("show"):
             filters += "&ob={0}&od={1}".format(params.get("ob"), params.get("od"))

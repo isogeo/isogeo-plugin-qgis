@@ -23,16 +23,37 @@ pyrcc5 resources.qrc -o resources_rc.py
 python tools\plugin_packager.py
 ```
 
-**Après `pyrcc5`** : changer la ligne 9 de `resources_rc.py` :
-`from PyQt5 import QtCore` → `from qgis.PyQt import QtCore`
-(nécessaire pour la compatibilité QGIS 4 / PyQt6).
+**Après `pyrcc5`** : changer la ligne 9 de `resources_rc.py` : `from PyQt5 import QtCore` → `from qgis.PyQt import QtCore` (nécessaire pour la compatibilité QGIS 4 / PyQt6).
 
 ## Qualité du code
 
 Après chaque série de modifications de code (Edit ou Write) :
 
 1. Invoquer systématiquement le skill `/simplify` sur les fichiers modifiés.
-2. Vérifier qu'aucune régression fonctionnelle n'a été introduite : pour chaque changement effectué, analyser l'équivalence comportementale avec le code original (même logique, mêmes cas limites couverts, mêmes effets de bord conservés).
+2. Vérifier qu'aucune régression fonctionnelle n'a été introduite : pour chaque changement effectué, analyser l'équivalence comportementale avec le code original (même logique, mêmes cas limites couverts, mêmes effets de bord conservés), puis le confirmer en conditions réelles avec la recette automatisée (section suivante).
+
+## Recette automatisée (`tests/recette/`)
+
+Harnais qui pilote le plugin dans un vrai QGIS 3.44 (Windows), sans intervention humaine : il construit le plugin avec `tools/plugin_packager.py` (comme une release), l'installe dans un profil QGIS isolé, lance QGIS avec un scénario (clics, sélections, fiches, ajout de couches…), enregistre requêtes API, exceptions, journaux, dialogues, états des widgets et captures d'écran, puis ferme QGIS. Mode d'emploi détaillé : `tests/recette/README.md`.
+
+```bash
+PY="C:/Program Files/QGIS 3.44.8/apps/Python312/python.exe"
+"$PY" tests/recette/run_recette.py --ref worktree --scenarios smoke,c2_reset   # code courant
+"$PY" tests/recette/run_recette.py --ref 3.7.1 --scenarios c2_reset            # version de référence
+sh tests/recette/run_all.sh                                                    # campagne complète (~45 min)
+"$PY" tests/recette/summarize.py --since <AAAAMMJJ-HHMMSS>                    # tableau de synthèse
+```
+
+**Règle de travail** : un constat issu d'une revue de code n'est corrigé qu'après avoir été reproduit par un scénario du harnais sur le code actuel, et de préférence comparé à la version de référence (`--ref <tag>`) pour distinguer régression et défaut préexistant. Chaque correction est ensuite revalidée par le même scénario et par la campagne complète, y compris après un passage `/simplify` (une retouche « sans effet » peut casser le comportement à l'exécution).
+
+**Points d'attention** :
+
+- L'API utilisée est celle de `config.json` (QA). `_auth/` est copié dans le profil de test sans jamais être lu.
+- Les profils QGIS de test vont dans `%LOCALAPPDATA%\isogeo_recette` : sous le dépôt, les chemins dépassent la limite Windows de 260 caractères et les imports Python échouent. Les rapports et captures vont dans `tests/recette/_runs/` (ignoré par git).
+- Les fenêtres modales du plugin ouvertes avec `show()` (fiche de métadonnées) sont laissées ouvertes ; seules les boîtes de dialogue bloquantes (`QMessageBox`, erreurs SSL de QGIS) sont répondues automatiquement, et l'ajout de couche répond « Oui » aux popups de limitation.
+- La 3.7.1 déclare `qgisMaximumVersion=3.41` : sa copie de test est relevée à 3.99 pour se charger sur QGIS 3.44 (le code n'est pas modifié).
+- `probe_catalog` cherche dans le catalogue QA les données nécessaires aux scénarios qui en dépendent (`_runs/probe_latest.json`) ; ses tests TLS (~10 min) sont réutilisés sauf avec `RECETTE_PROBE_TLS=1`.
+- Un scénario = un module `tests/recette/scenarios/<nom>.py` exposant `run(h)` ; briques communes dans `scenarios/common.py`.
 
 ## Règles strictes
 
