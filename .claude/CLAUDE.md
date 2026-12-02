@@ -30,7 +30,8 @@ python tools\plugin_packager.py
 Après chaque série de modifications de code (Edit ou Write) :
 
 1. Invoquer systématiquement le skill `/simplify` sur les fichiers modifiés.
-2. Vérifier qu'aucune régression fonctionnelle n'a été introduite : pour chaque changement effectué, analyser l'équivalence comportementale avec le code original (même logique, mêmes cas limites couverts, mêmes effets de bord conservés), puis le confirmer en conditions réelles avec la recette automatisée (section suivante).
+2. Lancer le skill `qgis-security-scan` (`tools/qgis_security_scan.py`), avant la recette : plugins.qgis.org bloque toute version dont le zip a un seul résultat bandit ou detect-secrets.
+3. Vérifier qu'aucune régression fonctionnelle n'a été introduite : pour chaque changement effectué, analyser l'équivalence comportementale avec le code original (même logique, mêmes cas limites couverts, mêmes effets de bord conservés), puis le confirmer en conditions réelles avec la recette automatisée (section suivante).
 
 ## Recette automatisée (`tests/recette/`)
 
