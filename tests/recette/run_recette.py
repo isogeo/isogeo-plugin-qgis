@@ -29,6 +29,7 @@ RUNS = HERE / "_runs"
 # the 260 characters Windows limit and Python fails to import them.
 PROFILES = Path(os.environ.get("RECETTE_PROFILES", os.environ["LOCALAPPDATA"] + r"\isogeo_recette"))
 HARNESS_START_TIMEOUT = 120  # seconds: a plugin load error dialog blocks QGIS before the harness
+DOCKER_START_TIMEOUT = 600
 BOGUS_DB_NAME = "Recette KO"
 # contains a quote and a backslash, which connection strings escape (A8: masking must still work)
 BOGUS_DB_PASSWORD = "recette-dummy-pa'ss\\word-A8"  # pragma: allowlist secret
@@ -240,6 +241,37 @@ def launch_qgis(profiles_path: Path, profile: str, scenario: str, out_dir: Path,
     return proc.returncode
 
 
+def launch_qgis_docker(
+    image: str, profiles_path: Path, profile: str, scenario: str, out_dir: Path, timeout: int
+):
+    """Same as launch_qgis in a Linux QGIS image (e.g. qgis/qgis:release-3_16) under a virtual X
+    display: profile, harness and _runs are mounted, RECETTE_* variables passed through."""
+    name = "recette-{}".format(out_dir.parent.name + "-" + out_dir.name).lower()[:60]
+    env = {k: v for k, v in os.environ.items() if k.startswith("RECETTE_")}
+    env.update(
+        RECETTE_HOME="/recette", RECETTE_SCENARIO=scenario, RECETTE_PLUGIN=PLUGIN_DIRNAME,
+        RECETTE_OUT="/runs/{}/{}".format(out_dir.parent.name, out_dir.name),
+    )
+    cmd = [
+        "docker", "run", "--rm", "--init", "--name", name,  # --init: xvfb-run as PID 1 hangs
+        "-v", "{}:/profiles".format(profiles_path), "-v", "{}:/recette:ro".format(HERE),
+        "-v", "{}:/runs".format(RUNS),
+        *[arg for k, v in env.items() for arg in ("-e", "{}={}".format(k, v))],
+        image, "xvfb-run", "-a", "qgis", "--profiles-path", "/profiles", "--profile", profile,
+        "--nologo", "--noversioncheck", "--code", "/recette/harness/entry.py",
+    ]
+    proc = subprocess.Popen(cmd)
+    start = time.time()
+    while proc.poll() is None:
+        elapsed = time.time() - start
+        # first start of a fresh profile in a fresh container is slow (caches, srs.db, fonts)
+        if elapsed > timeout or (elapsed > DOCKER_START_TIMEOUT and not out_dir.is_dir()):
+            subprocess.run(["docker", "kill", name], capture_output=True)
+            return "timeout" if out_dir.is_dir() else "harness_not_started"
+        time.sleep(2)
+    return proc.returncode
+
+
 def summarize(out_dir: Path, exit_code):
     report_file = out_dir / "report.json"
     if not report_file.is_file():
@@ -273,6 +305,10 @@ def main():
         "--catalog", choices=("qa", "seed"), default="qa",
         help="qa: shared QA catalog (_auth/); seed: acceptance catalog of seed/ (_auth_recette/)",
     )
+    parser.add_argument(
+        "--docker", metavar="IMAGE",
+        help="run QGIS in this Linux image (e.g. qgis/qgis:release-3_16) instead of QGIS_ROOT",
+    )
     args = parser.parse_args()
     if args.catalog == "seed":
         if not (RUNS / "seed_manifest.json").is_file():
@@ -296,7 +332,12 @@ def main():
             update_plugin(profiles_path, profile, ref)
         previous_ref = ref
         out_dir = run_dir / "{:02d}_{}".format(i, scenario)
-        exit_code = launch_qgis(profiles_path, profile, scenario, out_dir, args.timeout)
+        if args.docker:
+            exit_code = launch_qgis_docker(
+                args.docker, profiles_path, profile, scenario, out_dir, args.timeout
+            )
+        else:
+            exit_code = launch_qgis(profiles_path, profile, scenario, out_dir, args.timeout)
         summaries.append(summarize(out_dir, exit_code))
         print(json.dumps(summaries[-1], ensure_ascii=False))
     (run_dir / "summary.json").write_text(json.dumps(summaries, indent=1), encoding="utf-8")

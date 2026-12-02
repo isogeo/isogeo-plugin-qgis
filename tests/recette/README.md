@@ -5,6 +5,7 @@ Harnais qui pilote le plugin dans QGIS 3.44 (Windows) sans intervention humaine 
 ## Prérequis
 
 - QGIS 3.44.8 installé dans `C:\Program Files\QGIS 3.44.8` (sinon variable d'environnement `QGIS_ROOT`). QGIS 4 (Qt6) est aussi pris en charge : `QGIS_ROOT="C:\Program Files\QGIS 4.2.2"` (le lanceur détecte `apps\qgis` et Qt6, le profil de test reçoit un `QGIS4.ini`) ; la 3.7.1 ne tourne pas sous QGIS 4, donc pas de comparaison A/B ni de scénario de mise à jour depuis la 3.7.1.
+- Autres versions de QGIS : `--docker IMAGE` lance QGIS dans une image Linux officielle (`qgis/qgis:release-3_16`, `release-3_28`, `release-3_34`, `ltr`…) avec Docker Desktop démarré. Le profil de test est préparé sur le poste puis monté dans le conteneur avec le harnais et `_runs/`. Limites : pas d'accès aux chemins Windows (fichiers de données) ni, a priori, aux bases du réseau interne, et les tests propres à Windows (`c1`, chemins UNC) n'ont pas de sens.
 - À la racine du dépôt, les fichiers locaux non versionnés : `config.json` (pointant sur l'API QA), `_auth/` (identifiants, copiés dans le profil de test sans être lus), `_user/db_connections.json` (optionnel, pour les ajouts PostGIS / Oracle).
 - Lancer depuis Git Bash à la racine du dépôt, avec le Python de QGIS. Des fenêtres QGIS s'ouvrent et se ferment pendant les runs : ne pas cliquer dedans.
 
@@ -20,6 +21,7 @@ RECETTE_FOREIGN_CA=1 "$PY" tests/recette/run_recette.py --scenarios ab_add_layer
 "$PY" tests/recette/run_recette.py --scenarios a6_regional_locale --locale es_ES        # autre langue QGIS
 "$PY" tests/recette/run_recette.py --catalog seed --scenarios smoke,ab_add_layers       # catalogue de recette
 QGIS_ROOT="C:\Program Files\QGIS 4.2.2" "$PY" tests/recette/run_recette.py --scenarios smoke  # QGIS 4
+"$PY" tests/recette/run_recette.py --docker qgis/qgis:release-3_16 --scenarios smoke    # QGIS 3.16 (Docker)
 sh tests/recette/run_all.sh [ref]                                                       # campagne complète
 "$PY" tests/recette/summarize.py --since 20261130-130000                               # tableau de synthèse
 ```
