@@ -116,7 +116,8 @@ class ApiRequester(QObject):
             request = QNetworkRequest(QUrl(self.api_url_token))
             # creating and setting the 'Content-type header'
             ct_header_value = QByteArray()
-            ct_header_value.append(b"application/json")
+            # API v3 ignores a token body not declared form-urlencoded
+            ct_header_value.append(b"application/x-www-form-urlencoded")
             request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, ct_header_value)
         # for other request_type, setting appropriate url
         else:
