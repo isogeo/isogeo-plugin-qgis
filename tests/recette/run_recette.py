@@ -105,7 +105,9 @@ def allow_on_tested_qgis(metadata: Path):
 def install_local_files(plugin_dir: Path):
     """Local, git-ignored files: QA config, OAuth credentials (copied, never read), DB
     connections."""
-    shutil.copy2(REPO / "config.json", plugin_dir / "config.json")
+    # RECETTE_CONFIG=<file>: another API (e.g. v3) than the QA one of config.json
+    config = REPO / (os.environ.get("RECETTE_CONFIG") or "config.json")
+    shutil.copy2(config, plugin_dir / "config.json")
     # RECETTE_AUTH_DIR=_auth_recette: credentials of the seeded acceptance application
     auth_dir = REPO / (os.environ.get("RECETTE_AUTH_DIR") or "_auth")  # empty: not the repo root
     shutil.copytree(auth_dir, plugin_dir / "_auth", dirs_exist_ok=True)
