@@ -126,6 +126,15 @@ Les widgets suivent un préfixe indiquant leur classe Qt :
 - Compilés : `i18n/isogeo_search_engine_{locale}.qm` (binaires)
 - Projet Qt : `isogeo_search_engine.pro` (liste les fichiers à scanner pour les traductions)
 
+## Documentation en ligne
+
+La doc utilisateur (<https://help.isogeo.com/doc-plugin-qgis/>) vient du dépôt <https://github.com/isogeo/doc-plugin-qgis> (MkDocs). Le clone local est déclaré dans `additionalDirectories` de `.claude/settings.json` (non versionné, chemin propre au poste).
+
+- Pages en `docs/{fr,en,es,pt-BR}/` ; historique des versions dans `docs/<langue>/appendices/versions.md`.
+- Limiter les recherches à `docs/` : le clone contient un `.venv`.
+- Le `changelog` de `metadata.txt` pointe vers les ancres de la page des versions : `#latest` pour la dernière version, `#<version sans points>-<mois>-<jour>-<année>` (ex. `#401-december-2-2026`) pour les autres. Vérifier l'ancre dans la doc avant de l'écrire.
+- Les commandes git sur la doc se lancent avec `git -C <clone>` (dépôt différent du cwd).
+
 ## Contexte du projet
 
 - **QGIS** : 3.16+ (PyQt5) et 4.x (PyQt6) — compatibilité duale. Ne pas supposer les mappings de versions Qt/QGIS — vérifier dans le code existant ou la documentation avant de planifier.
